@@ -1,6 +1,7 @@
 const express = require("express");
 const authController = require("./auth.controllers");
 const { authenticate } = require("../../middlewares/auth.middleware");
+const { antifraudMiddleware } = require("../../middlewares/antifraud.middleware");
 
 const router = express.Router();
 
@@ -11,7 +12,7 @@ router.get(
 );
 
 // Inscription
-router.post("/register", authController.register);
+router.post("/register", antifraudMiddleware, authController.register);
 
 // Création d’un lien à usage unique par le compte racine pendant LEADER_LAUNCH
 router.post(

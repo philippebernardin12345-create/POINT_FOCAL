@@ -4,7 +4,7 @@ const response = require("../../core/response");
 async function register(req, res) {
   try {
     const result = await authService.register(req.body);
-    return response.success(res, result, result.message, 201);
+    return response.success(res, result, result.message, result.otpEmailSent === false ? 202 : 201);
   } catch (err) {
     console.error("========== REGISTER ERROR ==========");
     console.error(err);
@@ -56,7 +56,7 @@ async function resendOtp(req, res) {
   } catch (err) {
     console.error("========== RESEND OTP ERROR ==========");
     console.error(err);
-    return response.error(res, err.message || String(err), 400);
+    return response.error(res, err.message || String(err), err.status || 400);
   }
 }
 

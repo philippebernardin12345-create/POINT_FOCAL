@@ -11,9 +11,7 @@ const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 const ROOT_INVITATION_CODE = "ABCD1000";
 
 function generateOtp() {
-  return Math.floor(
-    100000 + Math.random() * 900000
-  ).toString();
+  return crypto.randomInt(100000, 1000000).toString();
 }
 
 async function register(payload) {
@@ -285,27 +283,23 @@ async function register(payload) {
     otpExpiresAt
   );
 
-  await sendEmail({
-    to: user.email,
-    subject:
-      "Code de confirmation Point Focal",
-    html: `
-      <h2>Bienvenue sur Point Focal</h2>
-
-      <p>Votre code de confirmation est :</p>
-
-      <h1 style="letter-spacing:4px;">
-        ${otp}
-      </h1>
-
-      <p>Ce code expire dans 15 minutes.</p>
-
-      <p>
-        Retournez sur Point Focal et saisissez
-        ce code pour activer votre compte.
-      </p>
-    `
-  });
+  let otpEmailSent = true;
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: "Code de confirmation Point Focal",
+      html: `
+        <h2>Bienvenue sur Point Focal</h2>
+        <p>Votre code de confirmation est :</p>
+        <h1 style="letter-spacing:4px;">${otp}</h1>
+        <p>Ce code expire dans 15 minutes.</p>
+        <p>Retournez sur Point Focal et saisissez ce code pour activer votre compte.</p>
+      `
+    });
+  } catch (error) {
+    otpEmailSent = false;
+    console.error("[auth] Brevo did not accept the confirmation email:", error.code || error.message);
+  }
 
   let assignmentMessage =
     "Votre parrain personnel a été enregistré.";
@@ -323,9 +317,10 @@ async function register(payload) {
   return {
     user,
     sponsorAssignment,
-    message:
-      `Inscription réussie. ${assignmentMessage} ` +
-      "Un code OTP a été envoyé à votre email."
+    otpEmailSent,
+    message: otpEmailSent
+      ? `Inscription réussie. ${assignmentMessage} Le code OTP a été remis au service d’envoi. Vérifiez aussi les courriers indésirables et Promotions.`
+      : `Compte créé. ${assignmentMessage} L’e-mail contenant le code n’a pas pu être transmis. Ouvrez la page de confirmation et utilisez « Renvoyer le code OTP ».`
   };
 }
 async function createPrelaunchInvite(userId) {
