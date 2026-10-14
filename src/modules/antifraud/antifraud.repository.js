@@ -2,6 +2,23 @@ const db = require("../../config/db");
 
 async function evaluateAndRecordRegistration(hashes, assessRisk) {
   return db.withTransaction(async (client) => {
+    const cleanup = await client.query(
+      "SELECT pg_try_advisory_xact_lock(hashtextextended($1, 0)) AS acquired",
+      ["antifraud-registration-cleanup"]
+    );
+    if (cleanup.rows[0]?.acquired) {
+      await client.query(`
+        DELETE FROM public.antifraud_registration_events
+        WHERE id IN (
+          SELECT id
+          FROM public.antifraud_registration_events
+          WHERE created_at < NOW() - INTERVAL '30 days'
+          ORDER BY created_at
+          LIMIT 1000
+        )
+      `);
+    }
+
     const lockKeys = Object.values(hashes).filter(Boolean).sort();
     for (const key of lockKeys) {
       await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key]);
