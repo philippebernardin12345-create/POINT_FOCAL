@@ -299,7 +299,7 @@ async function register(payload) {
   } catch (error) {
     otpEmailSent = false;
     console.error("[auth] Brevo did not accept the confirmation email:", error.code || error.message);
-  };
+  }
 
   let assignmentMessage =
     "Votre parrain personnel a été enregistré.";
