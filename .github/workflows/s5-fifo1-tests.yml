@@ -1,5 +1,9 @@
 name: S5 FIFO 1 PostgreSQL Tests
 
+concurrency:
+  group: supabase-test-database
+  cancel-in-progress: false
+
 on:
   pull_request:
     branches: [main]
