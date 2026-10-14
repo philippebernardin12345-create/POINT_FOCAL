@@ -29,21 +29,27 @@ function createPool() {
     ssl: {
       rejectUnauthorized: false
     },
-    family: 4
+    family: 4,
+    max: 1
   });
 }
 
 async function setupDatabase() {
   const pool = createPool();
-  const client = await pool.connect();
+  let client;
+  let schemaCreated = false;
   const schemaName = `v106_step1_${Date.now()}_${crypto.randomUUID().replace(/-/g, "")}`;
 
-  await client.query(`CREATE SCHEMA "${schemaName}"`);
+  try {
+    client = await pool.connect();
+    await client.query(`CREATE SCHEMA "${schemaName}"`);
+    schemaCreated = true;
   await client.query(`SET search_path TO "${schemaName}", public`);
   await client.query(`
     CREATE TABLE users (
       id uuid PRIMARY KEY,
       email text NOT NULL,
+      whatsapp text NULL,
       sponsor_id uuid NULL,
       is_root boolean NOT NULL DEFAULT false,
       is_leader boolean NOT NULL DEFAULT false,
@@ -142,11 +148,25 @@ async function setupDatabase() {
     }
   }
 
-  return {
-    client,
-    schemaName,
-    teardown
-  };
+    return {
+      client,
+      schemaName,
+      teardown
+    };
+  } catch (error) {
+    if (client) {
+      if (schemaCreated) {
+        try {
+          await client.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+        } catch (_) {}
+      }
+      client.release();
+    }
+    try {
+      await pool.end();
+    } catch (_) {}
+    throw error;
+  }
 }
 
 async function insertUser(client, overrides = {}) {
