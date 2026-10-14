@@ -1,5 +1,9 @@
 name: S1 Roll-Up FIFO2 Tests
 
+concurrency:
+  group: supabase-test-database
+  cancel-in-progress: false
+
 on:
   pull_request:
     branches: [main]
