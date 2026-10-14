@@ -19,6 +19,9 @@ const { logger } = require("./utils/logger");
 
 const app = express();
 
+// Render terminates TLS at one trusted load-balancer hop.
+app.set("trust proxy", 1);
+
 // ─── Sécurité : Headers HTTP ──────────────────────────────────────────────
 app.use(helmet());
 
@@ -43,7 +46,7 @@ app.use(
       }
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Installation-Id"],
     credentials: true,
   })
 );
