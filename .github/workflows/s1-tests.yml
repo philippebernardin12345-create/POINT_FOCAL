@@ -1,5 +1,6 @@
 name: S1 Roll-Up FIFO2 Tests
 
+# Share the Supabase test database across workflows that use it.
 concurrency:
   group: supabase-test-database
   cancel-in-progress: false
