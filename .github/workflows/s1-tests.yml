@@ -44,6 +44,8 @@ jobs:
           node --check src/tests/auth-email-confirmation-routes.test.js
           node --check src/tests/auth-rate-limit.middleware.test.js
           node --check src/tests/turnstile.middleware.test.js
+          node --check src/modules/notifications/notifications.routes.js
+          node --check src/tests/notifications-admin-route.test.js
           node --check src/modules/antifraud/antifraud.service.js
           node --check src/modules/antifraud/antifraud.repository.js
           node --check src/middlewares/antifraud.middleware.js
@@ -60,6 +62,8 @@ jobs:
         run: node --test src/tests/auth-rate-limit.middleware.test.js
       - name: Test Turnstile fail-closed behavior
         run: node --test src/tests/turnstile.middleware.test.js
+      - name: Test admin-only notification route
+        run: node --test src/tests/notifications-admin-route.test.js
       - name: Run registration and prelaunch invitation tests
         run: node --test src/tests/s5-fifo1-register.test.js
       - name: Run anti-fraud registration signal tests
