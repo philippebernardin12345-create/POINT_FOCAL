@@ -487,27 +487,6 @@ isRoot:
   };
 }
 
-async function confirmEmail(userId) {
-  if (!userId) {
-    throw new Error(
-      "Identifiant utilisateur manquant."
-    );
-  }
-
-  const user =
-    await authRepository.confirmEmail(
-      userId
-    );
-
-  if (!user) {
-    throw new Error(
-      "Utilisateur introuvable."
-    );
-  }
-
-  return user;
-}
-
 async function resendOtp(payload) {
   const normalizedEmail = String(payload?.email || "").trim().toLowerCase();
 
@@ -915,7 +894,6 @@ module.exports = {
   createPrelaunchInvite,
   createPrelaunchInviteForAdmin,
   login,
-  confirmEmail,
   confirmOtp,
   resendOtp,
   forgotPassword,

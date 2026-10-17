@@ -211,23 +211,6 @@ async function saveEmailOtp(userId, otp, expiresAt) {
   return result.rows[0] || null;
 }
 
-async function confirmEmail(userId) {
-  const result = await db.query(
-    `UPDATE users
-     SET email_confirmed = true,
-         status = 'active',
-         email_otp = NULL,
-         email_otp_expires_at = NULL
-     WHERE id = $1
-     RETURNING id, email, status, email_confirmed`,
-    [userId]
-  );
-
-  console.log("[AUTH-DIAG]", { found: !!result.rows[0], emailConfirmed: result.rows[0]?.email_confirmed, status: result.rows[0]?.status });
-
-  return result.rows[0] || null;
-}
-
 async function confirmEmailByOtp(email, otp, options = {}) {
   const client = options.client;
 
@@ -605,7 +588,6 @@ module.exports = {
   findRootUser,
   createUser,
   saveEmailOtp,
-  confirmEmail,
   confirmEmailByOtp,
   promoteConfirmedRootSponsoredLeader,
   countRootLeaders,
