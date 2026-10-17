@@ -152,6 +152,32 @@ function validateTargetAddress(adresseCible) {
   return normalizedAddress;
 }
 
+function resolvePaymentTargetAddress(submittedAddress, configuredAddress = process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS) {
+  if (!String(configuredAddress || "").trim()) {
+    const error = new Error("La validation du paiement est temporairement indisponible.");
+    error.statusCode = 503;
+    throw error;
+  }
+
+  let expectedAddress;
+  try {
+    expectedAddress = validateTargetAddress(configuredAddress);
+  } catch {
+    const error = new Error("L’adresse officielle de réception des paiements est invalide.");
+    error.statusCode = 503;
+    throw error;
+  }
+
+  if (submittedAddress) {
+    const requestedAddress = validateTargetAddress(submittedAddress);
+    if (requestedAddress !== expectedAddress) {
+      throw new Error("L’adresse cible ne correspond pas à l’adresse officielle de paiement.");
+    }
+  }
+
+  return expectedAddress;
+}
+
 function validateTransactionHash(txHash) {
   const normalizedTxHash =
     String(txHash || "")
@@ -348,9 +374,7 @@ async function autoTrigger(
   );
 
   const normalizedTargetAddress =
-    validateTargetAddress(
-      adresseCible
-    );
+    resolvePaymentTargetAddress(adresseCible);
 
   const normalizedTxHash =
     validateTransactionHash(
@@ -598,5 +622,6 @@ async function autoTrigger(
 }
 
 module.exports = {
-  autoTrigger
+  autoTrigger,
+  resolvePaymentTargetAddress
 }; 
