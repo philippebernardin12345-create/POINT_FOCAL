@@ -577,6 +577,18 @@ async function promoteConfirmedRootSponsoredLeader(userId, options = {}) {
   return result.rows[0] || null;
 }
 
+async function updateWhatsappVisibility(userId, visible) {
+  const result = await db.query(
+    `UPDATE users
+     SET whatsapp_visible_to_direct_referrals = $2
+     WHERE id = $1
+     RETURNING whatsapp_visible_to_direct_referrals`,
+    [userId, visible]
+  );
+
+  return result.rows[0] || null;
+}
+
 module.exports = {
   findUserByEmail,
   findUserById,
@@ -597,5 +609,6 @@ module.exports = {
   activatePrelaunchLeadersIfLimitReached,
   savePasswordResetToken,
   findUserByPasswordResetToken,
-  updatePasswordAndClearResetToken
+  updatePasswordAndClearResetToken,
+  updateWhatsappVisibility
 };
