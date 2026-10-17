@@ -82,10 +82,11 @@ async function updateWhatsappVisibility(req, res) {
       200
     );
   } catch (err) {
+    console.error("[Auth] WhatsApp visibility update failed:", err);
     return response.error(
       res,
-      err.message || "Impossible d’enregistrer la préférence.",
-      err.status || 400
+      "Impossible d’enregistrer votre préférence. Réessayez.",
+      500
     );
   }
 }
