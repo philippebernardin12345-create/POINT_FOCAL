@@ -11,7 +11,7 @@ async function autoTrigger(req, res) {
       publicLink: result.publicLink
     });
   } catch (err) {
-    return res.status(400).json({
+    return res.status(err.statusCode || 400).json({
       success: false,
       error: err.message || "Erreur validation paiement test"
     });

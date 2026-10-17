@@ -32,6 +32,8 @@ const usdtContract = "0x" + "1".repeat(40);
 const transferTopic =
   "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const targetAddress = "0x" + "a".repeat(40);
+const originalPaymentAddress = process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS;
+process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS = targetAddress;
 const txHash = "0x" + "f".repeat(64);
 const transactionClient = { transaction: "payment-validation" };
 let transactionOpen = false;
@@ -160,6 +162,11 @@ test("validated Victory Automatic payment records opportunity membership in the 
 });
 
 test.after(() => {
+  if (originalPaymentAddress === undefined) {
+    delete process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS;
+  } else {
+    process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS = originalPaymentAddress;
+  }
   delete require.cache[modulePaths.paymentService];
   delete require.cache[modulePaths.opportunityService];
   for (const [key, path] of Object.entries(modulePaths)) {
