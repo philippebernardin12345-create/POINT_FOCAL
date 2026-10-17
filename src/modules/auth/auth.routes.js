@@ -30,9 +30,6 @@ router.post("/confirm-otp", authController.confirmOtp);
 // Renvoi dun nouveau code OTP
 router.post("/resend-otp", authController.resendOtp);
 
-// Ancienne confirmation par lien
-router.get("/confirm-email/:userId", authController.confirmEmail);
-
 // Demande de réinitialisation du mot de passe
 router.post("/forgot-password", authController.forgotPassword);
 
