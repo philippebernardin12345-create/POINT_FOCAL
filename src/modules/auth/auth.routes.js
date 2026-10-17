@@ -34,7 +34,7 @@ router.post("/resend-otp", authController.resendOtp);
 router.get("/confirm-email/:userId", authController.confirmEmail);
 
 // Demande de réinitialisation du mot de passe
-router.post("/forgot-password", turnstileMiddleware("auth"), authController.forgotPassword);
+router.post("/forgot-password", authController.forgotPassword);
 
 // Enregistrement du nouveau mot de passe
 router.post("/reset-password", authController.resetPassword);
