@@ -3,6 +3,10 @@ const authController = require("./auth.controllers");
 const { authenticate } = require("../../middlewares/auth.middleware");
 const { antifraudMiddleware } = require("../../middlewares/antifraud.middleware");
 const { turnstileMiddleware } = require("../../middlewares/turnstile.middleware");
+const {
+  confirmOtpLimiter,
+  resendOtpLimiter
+} = require("../../middlewares/auth-rate-limit.middleware");
 
 const router = express.Router();
 
@@ -25,10 +29,10 @@ router.post(
 // Connexion
 router.post("/login", turnstileMiddleware("auth"), authController.login);
 
-// Confirmation par code OTP
-router.post("/confirm-otp", authController.confirmOtp);
-// Renvoi dun nouveau code OTP
-router.post("/resend-otp", authController.resendOtp);
+// Confirmation par code OTP : 5 erreurs par compte toutes les 15 minutes
+router.post("/confirm-otp", confirmOtpLimiter, authController.confirmOtp);
+// Renvoi du code OTP : 3 envois par compte par heure
+router.post("/resend-otp", resendOtpLimiter, authController.resendOtp);
 
 // Demande de réinitialisation du mot de passe
 router.post("/forgot-password", authController.forgotPassword);
