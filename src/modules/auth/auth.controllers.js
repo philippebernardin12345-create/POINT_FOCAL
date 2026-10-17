@@ -60,6 +60,37 @@ async function confirmOtp(req, res) {
   }
 }
 
+async function updateWhatsappVisibility(req, res) {
+  try {
+    const visible = req.body?.whatsappVisibleToDirectReferrals;
+    if (typeof visible !== "boolean") {
+      return response.error(
+        res,
+        "La préférence de partage WhatsApp doit être booléenne.",
+        400
+      );
+    }
+
+    const result = await authService.updateWhatsappVisibility(
+      req.user.id,
+      visible
+    );
+    return response.success(
+      res,
+      result,
+      "Préférence de partage mise à jour.",
+      200
+    );
+  } catch (err) {
+    console.error("[Auth] WhatsApp visibility update failed:", err);
+    return response.error(
+      res,
+      "Impossible d’enregistrer votre préférence. Réessayez.",
+      500
+    );
+  }
+}
+
 async function me(req, res) {
   try {
     const result = await authService.me(req.user.id);
@@ -158,5 +189,6 @@ module.exports = {
   forgotPassword,
   resetPassword,
   me,
+  updateWhatsappVisibility,
   runtimeState
 };

@@ -5,6 +5,7 @@ const db = require("../../config/db");
 const v106Runtime = require("../../db/v106-runtime");
 const notificationsService = require("../notifications/notifications.service");
 const { signToken } = require("../../config/jwt");
+const { getSponsorWhatsappContact } = require("../../utils/sponsor-contact");
 const { sendEmail } = require("../../config/email");
 const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 
@@ -691,37 +692,42 @@ async function me(userId) {
     email: user.email,
     whatsapp: user.whatsapp,
     countryCode: user.country_code || null,
-    sponsorEmail: sponsor?.email || null,
+    sponsorWhatsapp: getSponsorWhatsappContact(sponsor),
+    whatsappVisibleToDirectReferrals:
+      user.whatsapp_visible_to_direct_referrals === true,
     language: user.language,
     status: user.status,
-
-    campaignId:
-      user.campaign_id,
-
-    sponsorId:
-      user.sponsor_id,
-
+    campaignId: user.campaign_id,
+    sponsorId: user.sponsor_id,
     invitationCode: user.invitation_code,
-isRoot:
-      user.is_root,
+    isRoot: user.is_root,
+    isLeader: user.is_leader,
+    isPrelaunchLeader: user.is_prelaunch_leader,
+    linkActive: user.link_active,
+    emailConfirmed: user.email_confirmed,
+    victoryPersonalLink: user.victory_personal_link,
+    victoryExpired: user.victory_expired
+  };
+}
 
-    isLeader:
-      user.is_leader,
+async function updateWhatsappVisibility(userId, visible) {
+  if (!userId) {
+    throw new Error("Utilisateur non authentifié.");
+  }
+  if (typeof visible !== "boolean") {
+    throw new Error("La préférence de partage WhatsApp doit être booléenne.");
+  }
 
-    isPrelaunchLeader:
-      user.is_prelaunch_leader,
+  const updated =
+    await authRepository.updateWhatsappVisibility(userId, visible);
 
-    linkActive:
-      user.link_active,
+  if (!updated) {
+    throw new Error("Utilisateur introuvable.");
+  }
 
-    emailConfirmed:
-      user.email_confirmed,
-
-    victoryPersonalLink:
-      user.victory_personal_link,
-
-    victoryExpired:
-      user.victory_expired
+  return {
+    whatsappVisibleToDirectReferrals:
+      updated.whatsapp_visible_to_direct_referrals === true
   };
 }
 async function forgotPassword(email) {
@@ -899,5 +905,6 @@ module.exports = {
   forgotPassword,
   resetPassword,
   me,
+  updateWhatsappVisibility,
   getPublicRuntimeState
 };
