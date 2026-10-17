@@ -4,8 +4,20 @@ function turnstileMiddleware(expectedAction = "auth") {
   return async function verifyTurnstile(req, res, next) {
     const secret = String(process.env.TURNSTILE_SECRET_KEY || "").trim();
 
-    // Turnstile is activated by adding the secret key to the backend environment.
-    if (!secret) return next();
+    // Bypass is only available for an explicit local development opt-out.
+    if (!secret) {
+      const localBypass =
+        process.env.NODE_ENV !== "production" &&
+        process.env.TURNSTILE_ALLOW_LOCAL_BYPASS === "true";
+
+      if (localBypass) return next();
+
+      return res.status(503).json({
+        success: false,
+        code: "TURNSTILE_NOT_CONFIGURED",
+        message: "La vérification anti-robot est temporairement indisponible."
+      });
+    }
 
     const token = String(
       req.body?.turnstileToken ||
