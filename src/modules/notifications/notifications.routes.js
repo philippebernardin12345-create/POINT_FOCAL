@@ -9,6 +9,7 @@ const express = require("express");
 const router = express.Router();
 
 const { authenticate } = require("../../middlewares/auth.middleware");
+const { authenticateAdmin } = require("../../middlewares/admin-auth.middleware");
 const notificationsController = require("./notifications.controller");
 
 /**
@@ -42,13 +43,13 @@ router.put("/read-all", authenticate, notificationsController.markAllAsRead);
 
 /**
  * POST /api/notifications/test
- * Envoie une notification de test (admin uniquement)
+ * Envoie une notification de test (super-admin uniquement)
  * 
  * Body:
  * - title: string
  * - message: string
  * - userId: string (optionnel)
  */
-router.post("/test", authenticate, notificationsController.sendTestNotification);
+router.post("/test", authenticateAdmin, notificationsController.sendTestNotification);
 
 module.exports = router;
