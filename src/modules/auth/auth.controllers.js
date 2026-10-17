@@ -38,17 +38,6 @@ async function login(req, res) {
   }
 }
 
-async function confirmEmail(req, res) {
-  try {
-    const result = await authService.confirmEmail(req.params.userId);
-    return response.success(res, result, "Email confirmé avec succès", 200);
-  } catch (err) {
-    console.error("========== CONFIRM EMAIL ERROR ==========");
-    console.error(err);
-    return response.error(res, err.message || String(err), 400);
-  }
-}
-
 async function resendOtp(req, res) {
   try {
     const result = await authService.resendOtp(req.body);
@@ -164,7 +153,6 @@ module.exports = {
   register,
   createPrelaunchInvite,
   login,
-  confirmEmail,
   confirmOtp,
   resendOtp,
   forgotPassword,
