@@ -367,24 +367,31 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
   }
 
   const html = await response.text();
-  const sponsorInput = html.match(
-    /<input\b(?=[^>]*wire:model=["']sponsor_name["'])[^>]*>/i
-  )?.[0];
-  const sponsorValue = sponsorInput?.match(
-    /\bvalue\s*=\s*["']([^"']+)["']/i
+  const snapshotAttribute = html.match(
+    /\\bwire:snapshot=["']([^"']+)["']/i
   )?.[1];
 
-  const sponsorIdentifier = String(sponsorValue || "").trim();
-
-  if (!sponsorInput || !sponsorIdentifier) {
+  let snapshot;
+  try {
+    const decodedSnapshot = String(snapshotAttribute || "")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#0*34;/gi, '"')
+      .replace(/&#x0*22;/gi, '"')
+      .replace(/&amp;/gi, "&");
+    snapshot = JSON.parse(decodedSnapshot);
+  } catch {
     throw new Error(
       "Impossible d’identifier le parrain depuis ce lien Victory Automatic. Vérifiez le lien personnel saisi."
     );
   }
 
+  const sponsorIdentifier = String(
+    snapshot?.data?.sponsor || ""
+  ).trim();
+
   if (!/^[a-zA-Z0-9._-]+$/.test(sponsorIdentifier)) {
     throw new Error(
-      "Le parrain indiqué sur le lien Victory Automatic est invalide."
+      "Impossible d’identifier le parrain depuis ce lien Victory Automatic. Vérifiez le lien personnel saisi."
     );
   }
 
