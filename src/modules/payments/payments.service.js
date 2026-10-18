@@ -344,6 +344,134 @@ async function verifyUsdtPayment(
   };
 }
 
+async function verifyVictoryAccountExists(victoryIdentifier) {
+  const verificationUrl =
+    `https://victoryautomatic.com/user/register/${encodeURIComponent(victoryIdentifier)}`;
+
+  let response;
+  try {
+    response = await fetch(verificationUrl, {
+      method: "GET",
+      headers: {
+        Accept: "text/html",
+        "User-Agent": "PointFocal-Link-Validator/1.0"
+      },
+      redirect: "follow",
+      signal: AbortSignal.timeout(8000)
+    });
+  } catch {
+    const error = new Error(
+      "La vérification du lien Victory Automatic est temporairement indisponible. Réessayez."
+    );
+    error.statusCode = 503;
+    throw error;
+  }
+
+  let finalUrl;
+  try {
+    finalUrl = new URL(response.url || verificationUrl);
+  } catch {
+    finalUrl = null;
+  }
+
+  if (
+    !response.ok ||
+    !finalUrl ||
+    !["victoryautomatic.com", "www.victoryautomatic.com"].includes(finalUrl.hostname.toLowerCase())
+  ) {
+    const error = new Error(
+      "La vérification du lien Victory Automatic est temporairement indisponible. Réessayez."
+    );
+    error.statusCode = 503;
+    throw error;
+  }
+
+  const html = await response.text();
+  const sponsorInput = html.match(
+    /<input\\b(?=[^>]*wire:model=["']sponsor_name["'])[^>]*>/i
+  )?.[0];
+  const sponsorValue = sponsorInput?.match(
+    /\\bvalue\\s*=\\s*["']([^"']+)["']/i
+  )?.[1];
+
+  if (
+    !sponsorInput ||
+    !/\\breadonly(?:\\s|=|\\/|>)/i.test(sponsorInput) ||
+    !String(sponsorValue || "").trim()
+  ) {
+    throw new Error(
+      "Ce lien Victory Automatic ne correspond pas à un compte existant. Vérifiez le lien personnel saisi."
+    );
+  }
+}
+
+async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null) {
+  if (!userId) {
+    throw new Error("Utilisateur non authentifié.");
+  }
+
+  const { victoryIdentifier, normalizedVictoryLink } =
+    validateVictoryLink(victoryLink);
+
+  const user =
+    knownUser || await repository.findUserPaymentStart(userId);
+
+  if (!user) {
+    throw new Error("Utilisateur introuvable.");
+  }
+
+  if (!user.victory_assigned_at) {
+    throw new Error(
+      "Aucune attribution Victory Automatic trouvée pour cet utilisateur."
+    );
+  }
+
+  if (!user.victory_parent_identifier) {
+    throw new Error("Le parrain Victory attribué est introuvable.");
+  }
+
+  if (
+    user.victory_expired === true ||
+    user.status === "expired" ||
+    (user.victory_expires_at && new Date() >= new Date(user.victory_expires_at))
+  ) {
+    throw new Error(
+      "Votre délai de 24 heures a expiré. Votre place a été libérée."
+    );
+  }
+
+  const victorySponsor =
+    await repository.findUserByVictoryIdentifier(
+      user.victory_parent_identifier
+    );
+
+  if (!victorySponsor) {
+    throw new Error(
+      "Le parrain Victory attribué n’est pas enregistré dans Point Focal."
+    );
+  }
+
+  const identifierOwner =
+    await repository.findUserByVictoryIdentifier(victoryIdentifier);
+
+  if (
+    identifierOwner &&
+    String(identifierOwner.id) !== String(userId)
+  ) {
+    throw new Error(
+      "Ce lien Victory Automatic appartient déjà à un autre utilisateur Point Focal."
+    );
+  }
+
+  await verifyVictoryAccountExists(victoryIdentifier);
+
+  return {
+    victoryIdentifier,
+    normalizedVictoryLink,
+    victorySponsor
+  };
+}
+
 async function autoTrigger(
   userId,
   payload = {}
@@ -369,9 +497,7 @@ async function autoTrigger(
   const {
     victoryIdentifier,
     normalizedVictoryLink
-  } = validateVictoryLink(
-    victoryLink
-  );
+  } = validateVictoryLink(victoryLink);
 
   const normalizedTargetAddress =
     resolvePaymentTargetAddress(adresseCible);
@@ -415,77 +541,15 @@ async function autoTrigger(
     };
   }
 
-  if (
-    !user.victory_assigned_at
-  ) {
-    throw new Error(
-      "Aucune attribution Victory Automatic trouvée pour cet utilisateur."
+  const linkValidation =
+    await validateVictoryLinkForUser(
+      userId,
+      normalizedVictoryLink,
+      user
     );
-  }
-
-  if (!user.victory_parent_identifier) {
-    throw new Error(
-      "Le parrain Victory attribué est introuvable."
-    );
-  }
 
   const victorySponsor =
-    await repository.findUserByVictoryIdentifier(
-      user.victory_parent_identifier
-    );
-
-  if (!victorySponsor) {
-    throw new Error(
-      "Le parrain Victory attribué n’est pas enregistré dans Point Focal."
-    );
-  }
-
-  if (
-    user.victory_expired === true ||
-    user.status === "expired"
-  ) {
-    throw new Error(
-      "Votre délai de 24 heures a expiré. Votre place a été libérée."
-    );
-  }
-
-  if (
-    user.victory_expires_at &&
-    new Date() >=
-      new Date(
-        user.victory_expires_at
-      )
-  ) {
-    await repository
-      .markUserVictoryExpired(
-        userId
-      );
-
-    throw new Error(
-      "Votre délai de 24 heures a expiré. Votre place a été libérée."
-    );
-  }
-
-  /*
-    L’identifiant personnel Victory doit être unique.
-    Un autre compte Point Focal ne peut pas utiliser
-    le même lien personnel.
-  */
-  const identifierOwner =
-    await repository
-      .findUserByVictoryIdentifier(
-        victoryIdentifier
-      );
-
-  if (
-    identifierOwner &&
-    String(identifierOwner.id) !==
-      String(userId)
-  ) {
-    throw new Error(
-      "Ce lien Victory Automatic appartient déjà à un autre utilisateur Point Focal."
-    );
-  }
+    linkValidation.victorySponsor;
 
   const existingPayment =
     await repository.findPaymentByHash(
@@ -641,5 +705,6 @@ async function autoTrigger(
 
 module.exports = {
   autoTrigger,
+  validateVictoryLinkForUser,
   resolvePaymentTargetAddress
 }; 
