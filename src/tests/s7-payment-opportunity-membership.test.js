@@ -46,7 +46,7 @@ global.fetch = async (url) => ({
   async text() {
     return '<div wire:snapshot="{&quot;data&quot;:{&quot;sponsor&quot;:&quot;' +
       linkSponsorIdentifier +
-      '&quot;,&quot;sponsor_name&quot;:&quot;coeur d'axelle &quot;},&quot;memo&quot;:{}}"></div>';
+      '&quot;,&quot;sponsor_name&quot;:&quot;coeur d\'axelle &quot;},&quot;memo&quot;:{}}"></div>';
   }
 });
 
