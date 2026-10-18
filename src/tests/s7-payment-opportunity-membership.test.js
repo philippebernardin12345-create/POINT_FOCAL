@@ -46,7 +46,7 @@ global.fetch = async (url) => ({
   async text() {
     return '<div wire:snapshot="{&quot;data&quot;:{&quot;sponsor&quot;:&quot;' +
       linkSponsorIdentifier +
-      '&quot;,&quot;sponsor_name&quot;:&quot;coeur axelle &quot;},&quot;memo&quot;:{}}"></div>';
+      '&quot;,&quot;sponsor_name&quot;:&quot;coeur d\'axelle &quot;},&quot;memo&quot;:{}}"></div>';
   }
 });
 
@@ -185,6 +185,17 @@ test("validated Victory Automatic payment records opportunity membership in the 
   assert.equal(registeredMembership.data.paymentHash, txHash);
   assert.equal(registeredMembership.data.sponsorId, "parent-1");
   assert.equal(transactionOpen, false);
+});
+
+test("the submitted caxelle001 link identifies its sponsor before membership validation", async () => {
+  linkSponsorIdentifier = "caxelle001";
+  await assert.rejects(
+    paymentService.validateVictoryLinkForUser(
+      "user-42",
+      "https://automaticvictory.com/user/register/caxelle001"
+    ),
+    /parrain du lien Victory Automatic n’est pas enregistré/i
+  );
 });
 
 test("Victory payment sponsor validation follows the sponsor on the submitted personal link", async () => {
