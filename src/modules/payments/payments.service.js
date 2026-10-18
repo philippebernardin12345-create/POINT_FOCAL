@@ -479,7 +479,7 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
 
   if (!victorySponsor) {
     throw new Error(
-      "Le parrain du lien Victory Automatic n’est pas enregistré dans Point Focal."
+      "Le parrain Victory attribué n’est pas enregistré dans Point Focal."
     );
   }
 
