@@ -13,7 +13,8 @@
  */
 
 const { query, withTransaction } = require("../config/db");
-const { findUserById, findUserByInvitationCode } = require("../modules/users/users.repository");
+const { findUserById } = require("../modules/users/users.repository");
+const { resolveRegisteredSponsor } = require("./registered-sponsor.service");
 const { getOpportunityById, getOpportunityBySlug } = require("./opportunity.engine");
 const { applyRollup, hasUserJoinedOpportunity, isRollupNeeded, addUserToOpportunity } = require("./rollup.service");
 const { logger } = require("../utils/logger");
@@ -89,43 +90,15 @@ async function registerUserLink({
       }
     }
 
-    // 6. Vérifier que le sponsor associé au lien existe (si nécessaire)
-    let extractedSponsorId = sponsorId;
+    // 6. Appliquer la règle commune à toutes les opportunités.
+    const { sponsorId: resolvedSponsorId } =
+      await resolveRegisteredSponsor({
+        user,
+        sponsorId,
+        referralLink
+      });
 
-    if (opportunity.requiresSponsorValidation !== false) {
-      const extracted = await extractSponsorFromLink(referralLink, opportunity);
-
-      if (extracted) {
-        extractedSponsorId = extracted;
-      }
-    }
-
-    // 7. Chaque nouveau lien doit être rattaché à un membre existant de Point Focal.
-    // Le sponsor reçu en interne ou le parrain structurel sont des sources de
-    // confiance côté serveur; un code extrait du lien, s'il existe, prévaut.
-    const trustedSponsorId = sponsorId || user.sponsor_id || null;
-
-    if (
-      sponsorId &&
-      extractedSponsorId &&
-      String(sponsorId) !== String(extractedSponsorId)
-    ) {
-      throw new Error('Le parrain du lien ne correspond pas au parrain attribué.');
-    }
-
-    const resolvedSponsorId = extractedSponsorId || trustedSponsorId;
-
-    if (!resolvedSponsorId) {
-      throw new Error('Le parrain associé à ce lien doit déjà être enregistré dans Point Focal.');
-    }
-
-    const registeredSponsor = await findUserById(resolvedSponsorId);
-
-    if (!registeredSponsor) {
-      throw new Error('Le parrain associé à ce lien n\'est pas enregistré dans Point Focal.');
-    }
-
-    // 8. Vérifier les doublons
+    // 7. Vérifier les doublons
     const existing = await findUserLink(userId, opportunityId);
 
     if (existing) {
@@ -566,47 +539,7 @@ async function validateLinkStructure(link, opportunity) {
  * @param {Object} opportunity - Opportunité concernée
  * @returns {Promise<string|number|null>} - ID du sponsor ou null
  */
-async function extractSponsorFromLink(link, opportunity) {
-  try {
-    const url = new URL(link);
-
-    // Extraire le code d'invitation depuis les paramètres
-    const params = new URLSearchParams(url.search);
-    const code = params.get('ref') || params.get('code') || params.get('invitation');
-
-    if (code) {
-      const user = await findUserByInvitationCode(code);
-
-      if (!user) {
-        const error = new Error('Le code du parrain du lien n\'est pas enregistré dans Point Focal.');
-        error.code = 'UNREGISTERED_SPONSOR';
-        throw error;
-      }
-
-      return user.id;
-    }
-
-    // Si pas de code dans les paramètres, essayer d'extraire depuis l'URL
-    const pathParts = url.pathname.split('/').filter(Boolean);
-    const lastPart = pathParts[pathParts.length - 1];
-
-    if (lastPart) {
-      const user = await findUserByInvitationCode(lastPart);
-
-      if (user) {
-        return user.id;
-      }
-    }
-
-    return null;
-  } catch (error) {
-    if (error.code === 'UNREGISTERED_SPONSOR') {
-      throw error;
-    }
-
-    return null;
-  }
-}
+const { extractSponsorFromLink } = require("./registered-sponsor.service");
 
 /**
  * Valide un lien selon les règles de validation de l'opportunité

@@ -15,6 +15,8 @@ const {
   getAvailableOpportunities
 } = require("../../core/opportunity.engine");
 const followmeEngine = require("../../core/followme.engine");
+const { findUserById } = require("../users/users.repository");
+const { resolveRegisteredSponsor } = require("../../core/registered-sponsor.service");
 const { logger } = require("../../utils/logger");
 
 /**
@@ -74,6 +76,46 @@ async function registerFollowMeLink({ userId, opportunityId, referralLink, targe
 }
 
 /**
+ * Prévalide le parrain d'un lien pour toute opportunité Follow Me.
+ * Le sponsorId n'est jamais pris depuis le client : seule la structure
+ * du lien et le parrain structurel enregistré sont utilisés.
+ */
+async function validateFollowMeLink({ userId, opportunityId, referralLink }) {
+  if (!userId || !opportunityId || !referralLink) {
+    throw new Error("Utilisateur, opportunité et lien sont obligatoires.");
+  }
+
+  const opportunity = await engineGetOpportunityById(opportunityId);
+  if (!opportunity) throw new Error("Opportunité introuvable");
+  if (opportunity.status !== "active" && opportunity.isActive !== true) {
+    throw new Error("Opportunité non active");
+  }
+
+  if (
+    opportunity.validationRules &&
+    !(await followmeEngine.validateLink(referralLink, opportunity.validationRules))
+  ) {
+    throw new Error("Format de lien invalide pour cette opportunité");
+  }
+
+  const structure = await followmeEngine.validateLinkStructure(referralLink, opportunity);
+  if (!structure.valid) throw new Error(structure.message || "Lien invalide");
+
+  const user = await findUserById(userId);
+  if (!user) throw new Error("Utilisateur introuvable.");
+
+  const resolved = await resolveRegisteredSponsor({
+    user,
+    referralLink
+  });
+
+  return {
+    success: true,
+    sponsorUserId: resolved.sponsorId
+  };
+}
+
+/**
  * Vérifie si une opportunité peut générer le lien PF
  */
 async function canGeneratePointFocalLink(opportunityId) {
@@ -112,6 +154,7 @@ module.exports = {
   getNextOpportunity: engineGetNextOpportunity,
   getOpportunityBySlug: engineGetOpportunityBySlug,
   registerFollowMeLink,
+  validateFollowMeLink,
   canGeneratePointFocalLink,
   getProvisionRequirements
 };

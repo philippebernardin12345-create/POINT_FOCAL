@@ -8,6 +8,7 @@ const {
   getOpportunityBySlug,
   getNextOpportunity
 } = require("../../core/opportunity.engine");
+const { resolveRegisteredSponsor } = require("../../core/registered-sponsor.service");
 
 async function getNextOpportunityForUser(userId) {
   const completedOpportunity = getOpportunityBySlug("victory-world");
@@ -313,6 +314,8 @@ async function saveLink(
       "Le lien du parrain Victory World n’appartient à aucun membre enregistré dans Point Focal."
     );
   }
+
+  await resolveRegisteredSponsor({ sponsorId: registeredSponsor.id });
 
   if (
     normalizedLink ===

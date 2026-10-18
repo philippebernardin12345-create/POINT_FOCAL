@@ -133,6 +133,28 @@ async function getBySlug(req, res) {
 }
 
 /**
+ * Vérifie avant enregistrement que le parrain du lien existe dans Point Focal.
+ */
+async function validateFollowMeLink(req, res) {
+  try {
+    const { opportunityId, referralLink } = req.body || {};
+    if (!opportunityId || !referralLink) {
+      return validationError(res, "L'ID de l'opportunité et le lien sont obligatoires");
+    }
+
+    const result = await opportunitiesService.validateFollowMeLink({
+      userId: req.user.id,
+      opportunityId,
+      referralLink
+    });
+    return success(res, result, "Parrain Point Focal vérifié");
+  } catch (err) {
+    logger.error("[Opportunities] Erreur validateFollowMeLink:", err);
+    return error(res, err.message || "Impossible de vérifier le parrain du lien");
+  }
+}
+
+/**
  * Enregistre le lien Follow Me pour une opportunité
  */
 async function registerFollowMeLink(req, res) {
@@ -171,5 +193,6 @@ module.exports = {
   getGenerator,
   getNext,
   getBySlug,
+  validateFollowMeLink,
   registerFollowMeLink
 };

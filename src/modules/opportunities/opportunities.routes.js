@@ -26,6 +26,7 @@ router.post("/inactivity/report", authenticate, inactivityController.report);
 
 /* Garder la route paramétrique après les routes fixes. */
 router.get("/:slug", opportunitiesController.getBySlug);
+router.post("/validate-link", authenticate, opportunitiesController.validateFollowMeLink);
 router.post("/followme", authenticate, opportunitiesController.registerFollowMeLink);
 
 module.exports = router;
