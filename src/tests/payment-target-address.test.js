@@ -8,33 +8,24 @@ process.env.USDT_BEP20_CONTRACT =
 
 const { resolvePaymentTargetAddress } = require("../modules/payments/payments.service");
 
-const officialAddress = "0x1111111111111111111111111111111111111111";
-const otherAddress = "0x2222222222222222222222222222222222222222";
+const addressA = "0x1111111111111111111111111111111111111111";
+const addressB = "0x2222222222222222222222222222222222222222";
 
-test("payment verification refuses to run without a server-configured recipient", () => {
+test("payment target is validated from the address supplied for this Victory account", () => {
+  assert.equal(resolvePaymentTargetAddress(addressA), addressA);
+  assert.equal(resolvePaymentTargetAddress(addressB), addressB);
+});
+
+test("payment target rejects a missing address", () => {
   assert.throws(
-    () => resolvePaymentTargetAddress(otherAddress, ""),
-    (error) => error.statusCode === 503
+    () => resolvePaymentTargetAddress(""),
+    /adresse cible/i
   );
 });
 
-test("payment verification rejects a recipient supplied by the user if it differs from the official address", () => {
+test("payment target rejects malformed addresses", () => {
   assert.throws(
-    () => resolvePaymentTargetAddress(otherAddress, officialAddress),
-    /ne correspond pas/
-  );
-});
-
-test("payment verification uses the server-configured recipient", () => {
-  assert.equal(
-    resolvePaymentTargetAddress(officialAddress, officialAddress),
-    officialAddress
-  );
-});
-
-test("payment verification uses the configured address when the client omits it", () => {
-  assert.equal(
-    resolvePaymentTargetAddress("", officialAddress),
-    officialAddress
+    () => resolvePaymentTargetAddress("0x1234"),
+    /adresse cible/i
   );
 });
