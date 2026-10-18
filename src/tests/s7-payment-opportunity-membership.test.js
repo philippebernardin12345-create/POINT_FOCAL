@@ -44,7 +44,7 @@ global.fetch = async (url) => ({
   ok: true,
   url: String(url),
   async text() {
-    return '<input wire:model="sponsor_name" readonly value="' + linkSponsorIdentifier + '">';
+    return '<input wire:model="sponsor_name" value="' + linkSponsorIdentifier + '">';
   }
 });
 
