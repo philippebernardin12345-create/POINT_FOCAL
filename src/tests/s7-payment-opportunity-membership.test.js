@@ -165,6 +165,13 @@ test("validated Victory Automatic payment records opportunity membership in the 
   });
 
   assert.equal(result.success, true);
+  assert.equal(paymentService.resolvePaymentTargetAddress(targetAddress), targetAddress);
+  const secondAccountAddress = "0x" + "b".repeat(40);
+  assert.equal(paymentService.resolvePaymentTargetAddress(secondAccountAddress), secondAccountAddress);
+  assert.throws(
+    () => paymentService.resolvePaymentTargetAddress("0x1234"),
+    /adresse cible/i
+  );
   assert.ok(registeredMembership);
   assert.equal(registeredMembership.transactionOpen, true);
   assert.equal(registeredMembership.options.client, transactionClient);
