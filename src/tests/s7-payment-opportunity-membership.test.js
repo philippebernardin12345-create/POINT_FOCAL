@@ -13,7 +13,8 @@ const modulePaths = {
   codeGenerator: require.resolve("../utils/codeGenerator"),
   blockchain: require.resolve("../config/blockchain"),
   authRepository: require.resolve("../modules/auth/auth.repository"),
-  paymentService: require.resolve("../modules/payments/payments.service")
+  paymentService: require.resolve("../modules/payments/payments.service"),
+  userRepository: require.resolve("../modules/users/users.repository")
 };
 const originalModules = Object.fromEntries(
   Object.entries(modulePaths).map(([key, path]) => [key, require.cache[path]])
@@ -32,12 +33,19 @@ const usdtContract = "0x" + "1".repeat(40);
 const transferTopic =
   "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const targetAddress = "0x" + "a".repeat(40);
-const originalPaymentAddress = process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS;
-process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS = targetAddress;
 const txHash = "0x" + "f".repeat(64);
 const transactionClient = { transaction: "payment-validation" };
 let transactionOpen = false;
 let registeredMembership = null;
+
+const originalFetch = global.fetch;
+global.fetch = async (url) => ({
+  ok: true,
+  url: String(url),
+  async text() {
+    return '<input wire:model="sponsor_name" readonly value="Registered Sponsor">';
+  }
+});
 
 const nowSeconds = Math.floor(Date.now() / 1000);
 const amountRaw = (203n * 10n ** 16n).toString(16);
@@ -58,6 +66,7 @@ cacheModule(modulePaths.paymentRepository, {
       id: "user-42",
       campaign_id: "campaign-1",
       victory_assigned_at: new Date((nowSeconds - 120) * 1000).toISOString(),
+      victory_parent_identifier: "parent-1",
       victory_expires_at: new Date((nowSeconds + 3600) * 1000).toISOString(),
       victory_expired: false,
       status: "active",
@@ -66,7 +75,9 @@ cacheModule(modulePaths.paymentRepository, {
       victory_personal_link: null
     };
   },
-  async findUserByVictoryIdentifier() { return null; },
+  async findUserByVictoryIdentifier(identifier) {
+    return identifier === "parent-1" ? { id: "parent-1" } : null;
+  },
   async findPaymentByHash() { return null; },
   async savePayment() { return { id: "payment-1" }; },
   async saveVictoryPersonalLink(_userId, victoryLink) {
@@ -105,6 +116,10 @@ cacheModule(modulePaths.followmeEngine, {
 });
 cacheModule(modulePaths.codeGenerator, {
   async generateUniqueInvitationCodes() { return ["ABCD1000"]; }
+});
+cacheModule(modulePaths.userRepository, {
+  async findUserById(id) { return String(id) === "parent-1" ? { id: "parent-1" } : null; },
+  async findUserByInvitationCode() { return null; }
 });
 cacheModule(modulePaths.authRepository, {
   async findUserByInvitationCode() { return null; }
@@ -150,6 +165,13 @@ test("validated Victory Automatic payment records opportunity membership in the 
   });
 
   assert.equal(result.success, true);
+  assert.equal(paymentService.resolvePaymentTargetAddress(targetAddress), targetAddress);
+  const secondAccountAddress = "0x" + "b".repeat(40);
+  assert.equal(paymentService.resolvePaymentTargetAddress(secondAccountAddress), secondAccountAddress);
+  assert.throws(
+    () => paymentService.resolvePaymentTargetAddress("0x1234"),
+    /adresse cible/i
+  );
   assert.ok(registeredMembership);
   assert.equal(registeredMembership.transactionOpen, true);
   assert.equal(registeredMembership.options.client, transactionClient);
@@ -162,11 +184,7 @@ test("validated Victory Automatic payment records opportunity membership in the 
 });
 
 test.after(() => {
-  if (originalPaymentAddress === undefined) {
-    delete process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS;
-  } else {
-    process.env.VICTORY_AUTOMATIC_PAYMENT_ADDRESS = originalPaymentAddress;
-  }
+  global.fetch = originalFetch;
   delete require.cache[modulePaths.paymentService];
   delete require.cache[modulePaths.opportunityService];
   for (const [key, path] of Object.entries(modulePaths)) {
