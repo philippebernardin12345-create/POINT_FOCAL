@@ -196,6 +196,17 @@ test("Victory payment sponsor validation follows the sponsor on the submitted pe
   );
 });
 
+test("Victory link with a blank sponsor field is rejected", async () => {
+  linkSponsorIdentifier = "";
+  await assert.rejects(
+    paymentService.validateVictoryLinkForUser(
+      "user-42",
+      "https://victoryautomatic.com/user/register/member-44"
+    ),
+    /impossible d’identifier le parrain/i
+  );
+});
+
 test.after(() => {
   global.fetch = originalFetch;
   delete require.cache[modulePaths.paymentService];
