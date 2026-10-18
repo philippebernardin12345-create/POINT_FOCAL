@@ -368,7 +368,7 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
 
   const html = await response.text();
   const snapshotAttribute = html.match(
-    /\\bwire:snapshot=["']([^"']+)["']/i
+    /\bwire:snapshot=["']([^"']+)["']/i
   )?.[1];
 
   let snapshot;
