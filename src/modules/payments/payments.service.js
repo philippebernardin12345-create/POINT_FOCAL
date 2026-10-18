@@ -451,6 +451,10 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
     );
   }
 
+  await require("../../core/registered-sponsor.service").resolveRegisteredSponsor({
+    sponsorId: victorySponsor.id
+  });
+
   const identifierOwner =
     await repository.findUserByVictoryIdentifier(victoryIdentifier);
 
