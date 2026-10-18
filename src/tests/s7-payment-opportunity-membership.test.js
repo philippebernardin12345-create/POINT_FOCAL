@@ -44,7 +44,7 @@ global.fetch = async (url) => ({
   ok: true,
   url: String(url),
   async text() {
-    return '<input wire:model="sponsor_name" readonly value="' + linkSponsorIdentifier + '">';
+    return '<input wire:model="sponsor_name" value="' + linkSponsorIdentifier + '">';
   }
 });
 
@@ -193,6 +193,17 @@ test("Victory payment sponsor validation follows the sponsor on the submitted pe
       "https://victoryautomatic.com/user/register/member-43"
     ),
     /parrain du lien Victory Automatic n’est pas enregistré/i
+  );
+});
+
+test("Victory link with a blank sponsor field is rejected", async () => {
+  linkSponsorIdentifier = "";
+  await assert.rejects(
+    paymentService.validateVictoryLinkForUser(
+      "user-42",
+      "https://victoryautomatic.com/user/register/member-44"
+    ),
+    /impossible d’identifier le parrain/i
   );
 });
 
