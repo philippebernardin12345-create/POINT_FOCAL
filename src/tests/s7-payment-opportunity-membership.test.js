@@ -33,22 +33,27 @@ const usdtContract = "0x" + "1".repeat(40);
 const transferTopic =
   "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const targetAddress = "0x" + "a".repeat(40);
-let linkSponsorIdentifier = "parent-1";
+let assignedParentIdentifier = "parent-1";
 const txHash = "0x" + "f".repeat(64);
 const transactionClient = { transaction: "payment-validation" };
 let transactionOpen = false;
 let registeredMembership = null;
 
 const originalFetch = global.fetch;
-global.fetch = async (url) => ({
-  ok: true,
-  url: String(url),
-  async text() {
-    return '<div wire:snapshot="{&quot;data&quot;:{&quot;sponsor&quot;:&quot;' +
-      linkSponsorIdentifier +
-      '&quot;,&quot;sponsor_name&quot;:&quot;coeur d\'axelle &quot;},&quot;memo&quot;:{}}"></div>';
-  }
-});
+global.fetch = async (url) => {
+  const ownerIdentifier =
+    new URL(String(url)).pathname.split("/").filter(Boolean).at(-1);
+
+  return {
+    ok: true,
+    url: String(url),
+    async text() {
+      return '<div wire:snapshot="{&quot;data&quot;:{&quot;sponsor&quot;:&quot;' +
+        ownerIdentifier +
+        '&quot;,&quot;sponsor_name&quot;:&quot;coeur axelle&quot;},&quot;memo&quot;:{}}"></div>';
+    }
+  };
+};
 
 const nowSeconds = Math.floor(Date.now() / 1000);
 const amountRaw = (203n * 10n ** 16n).toString(16);
@@ -69,7 +74,7 @@ cacheModule(modulePaths.paymentRepository, {
       id: "user-42",
       campaign_id: "campaign-1",
       victory_assigned_at: new Date((nowSeconds - 120) * 1000).toISOString(),
-      victory_parent_identifier: "assigned-parent-not-registered",
+      victory_parent_identifier: assignedParentIdentifier,
       victory_expires_at: new Date((nowSeconds + 3600) * 1000).toISOString(),
       victory_expired: false,
       status: "active",
@@ -187,19 +192,21 @@ test("validated Victory Automatic payment records opportunity membership in the 
   assert.equal(transactionOpen, false);
 });
 
-test("the submitted caxelle001 link identifies its sponsor before membership validation", async () => {
-  linkSponsorIdentifier = "caxelle001";
-  await assert.rejects(
-    paymentService.validateVictoryLinkForUser(
-      "user-42",
-      "https://automaticvictory.com/user/register/caxelle001"
-    ),
-    /parrain du lien Victory Automatic n’est pas enregistré/i
+test("automaticvictory.com link is accepted when the assigned Point Focal sponsor is registered", async () => {
+  assignedParentIdentifier = "parent-1";
+
+  const result = await paymentService.validateVictoryLinkForUser(
+    "user-42",
+    "https://automaticvictory.com/user/register/caxelle001"
   );
+
+  assert.equal(result.victoryIdentifier, "caxelle001");
+  assert.equal(result.victorySponsor.id, "parent-1");
 });
 
-test("Victory payment sponsor validation follows the sponsor on the submitted personal link", async () => {
-  linkSponsorIdentifier = "missing-sponsor";
+test("Victory payment rejects an assigned sponsor absent from Point Focal", async () => {
+  assignedParentIdentifier = "missing-sponsor";
+
   await assert.rejects(
     paymentService.validateVictoryLinkForUser(
       "user-42",
@@ -209,14 +216,15 @@ test("Victory payment sponsor validation follows the sponsor on the submitted pe
   );
 });
 
-test("Victory link with a blank sponsor field is rejected", async () => {
-  linkSponsorIdentifier = "";
+test("Victory link with a blank assigned sponsor is rejected", async () => {
+  assignedParentIdentifier = "";
+
   await assert.rejects(
     paymentService.validateVictoryLinkForUser(
       "user-42",
       "https://victoryautomatic.com/user/register/member-44"
     ),
-    /impossible d’identifier le parrain/i
+    /parrain Victory attribué est introuvable/i
   );
 });
 
