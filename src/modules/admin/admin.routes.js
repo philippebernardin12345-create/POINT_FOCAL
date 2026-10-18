@@ -5,10 +5,24 @@
  */
 
 const express = require("express");
+const rateLimit = require("express-rate-limit");
 const router = express.Router();
 
 const { authenticateAdmin } = require("../../middlewares/admin-auth.middleware");
 const adminController = require("./admin.controller");
+
+// Limite les essais de connexion pour freiner les attaques par mot de passe.
+const adminLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Trop de tentatives de connexion. Réessayez dans 15 minutes."
+  }
+});
 
 /**
  * POST /api/admin/login
@@ -18,7 +32,7 @@ const adminController = require("./admin.controller");
  * - email: string
  * - password: string
  */
-router.post("/login", adminController.login);
+router.post("/login", adminLoginLimiter, adminController.login);
 router.post("/prelaunch-invites", authenticateAdmin, adminController.createPrelaunchInvite);
 
 /**
