@@ -388,15 +388,15 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
 
   const html = await response.text();
   const sponsorInput = html.match(
-    /<input\\b(?=[^>]*wire:model=["']sponsor_name["'])[^>]*>/i
+    /<input\b(?=[^>]*wire:model=["']sponsor_name["'])[^>]*>/i
   )?.[0];
   const sponsorValue = sponsorInput?.match(
-    /\\bvalue\\s*=\\s*["']([^"']+)["']/i
+    /\bvalue\s*=\s*["']([^"']+)["']/i
   )?.[1];
 
   if (
     !sponsorInput ||
-    !/\\breadonly(?:\\s|=|\\/|>)/i.test(sponsorInput) ||
+    !/\breadonly(?:\s|=|\/|>)/i.test(sponsorInput) ||
     !String(sponsorValue || "").trim()
   ) {
     throw new Error(
