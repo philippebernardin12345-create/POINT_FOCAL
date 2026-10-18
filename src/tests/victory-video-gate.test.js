@@ -23,13 +23,15 @@ const repository = {
     repository.writes += 1;
     return { id: userId, victory_personal_link: link };
   },
-  findUserByVictoryPersonalLink: async () => null
+  findUserByVictoryPersonalLink: async () => null,
+  findUserByVictoryIdentifier: async (identifier) =>
+    identifier === "sponsor" ? { id: "sponsor-user" } : null
 };
 
 const opportunityService = {
   registerFollowMeLink: async () => {
     repository.writes += 1;
-    return { id: "assignment-1" };
+    return { id: "assignment-1", success: true };
   }
 };
 
