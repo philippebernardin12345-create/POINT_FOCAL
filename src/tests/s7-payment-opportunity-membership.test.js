@@ -33,6 +33,7 @@ const usdtContract = "0x" + "1".repeat(40);
 const transferTopic =
   "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 const targetAddress = "0x" + "a".repeat(40);
+let linkSponsorIdentifier = "parent-1";
 const txHash = "0x" + "f".repeat(64);
 const transactionClient = { transaction: "payment-validation" };
 let transactionOpen = false;
@@ -43,7 +44,7 @@ global.fetch = async (url) => ({
   ok: true,
   url: String(url),
   async text() {
-    return '<input wire:model="sponsor_name" readonly value="Registered Sponsor">';
+    return '<input wire:model="sponsor_name" readonly value="' + linkSponsorIdentifier + '">';
   }
 });
 
@@ -66,7 +67,7 @@ cacheModule(modulePaths.paymentRepository, {
       id: "user-42",
       campaign_id: "campaign-1",
       victory_assigned_at: new Date((nowSeconds - 120) * 1000).toISOString(),
-      victory_parent_identifier: "parent-1",
+      victory_parent_identifier: "assigned-parent-not-registered",
       victory_expires_at: new Date((nowSeconds + 3600) * 1000).toISOString(),
       victory_expired: false,
       status: "active",
@@ -180,7 +181,19 @@ test("validated Victory Automatic payment records opportunity membership in the 
   assert.equal(registeredMembership.data.referralLink, victoryLink);
   assert.equal(registeredMembership.data.targetAddress, targetAddress);
   assert.equal(registeredMembership.data.paymentHash, txHash);
+  assert.equal(registeredMembership.data.sponsorId, "parent-1");
   assert.equal(transactionOpen, false);
+});
+
+test("Victory payment sponsor validation follows the sponsor on the submitted personal link", async () => {
+  linkSponsorIdentifier = "missing-sponsor";
+  await assert.rejects(
+    paymentService.validateVictoryLinkForUser(
+      "user-42",
+      "https://victoryautomatic.com/user/register/member-43"
+    ),
+    /parrain du lien Victory Automatic n’est pas enregistré/i
+  );
 });
 
 test.after(() => {

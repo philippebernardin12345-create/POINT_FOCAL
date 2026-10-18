@@ -374,15 +374,25 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
     /\bvalue\s*=\s*["']([^"']+)["']/i
   )?.[1];
 
+  const sponsorIdentifier = String(sponsorValue || "").trim();
+
   if (
     !sponsorInput ||
     !/\breadonly(?:\s|=|\/|>)/i.test(sponsorInput) ||
-    !String(sponsorValue || "").trim()
+    !sponsorIdentifier
   ) {
     throw new Error(
       "Ce lien Victory Automatic ne correspond pas à un compte existant. Vérifiez le lien personnel saisi."
     );
   }
+
+  if (!/^[a-zA-Z0-9._-]+$/.test(sponsorIdentifier)) {
+    throw new Error(
+      "Le parrain indiqué sur le lien Victory Automatic est invalide."
+    );
+  }
+
+  return { sponsorIdentifier };
 }
 
 async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null) {
@@ -420,21 +430,6 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
     );
   }
 
-  const victorySponsor =
-    await repository.findUserByVictoryIdentifier(
-      user.victory_parent_identifier
-    );
-
-  if (!victorySponsor) {
-    throw new Error(
-      "Le parrain Victory attribué n’est pas enregistré dans Point Focal."
-    );
-  }
-
-  await require("../../core/registered-sponsor.service").resolveRegisteredSponsor({
-    sponsorId: victorySponsor.id
-  });
-
   const identifierOwner =
     await repository.findUserByVictoryIdentifier(victoryIdentifier);
 
@@ -447,7 +442,21 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
     );
   }
 
-  await verifyVictoryAccountExists(victoryIdentifier);
+  const { sponsorIdentifier } =
+    await verifyVictoryAccountExists(victoryIdentifier);
+
+  const victorySponsor =
+    await repository.findUserByVictoryIdentifier(sponsorIdentifier);
+
+  if (!victorySponsor) {
+    throw new Error(
+      "Le parrain du lien Victory Automatic n’est pas enregistré dans Point Focal."
+    );
+  }
+
+  await require("../../core/registered-sponsor.service").resolveRegisteredSponsor({
+    sponsorId: victorySponsor.id
+  });
 
   return {
     victoryIdentifier,

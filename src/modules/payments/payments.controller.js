@@ -10,7 +10,7 @@ async function validateVictoryLink(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: "Le lien Victory Automatic existe et le parrain attribué est enregistré dans Point Focal.",
+      message: "Le lien Victory Automatic existe et son parrain est enregistré dans Point Focal.",
       victoryLink: result.normalizedVictoryLink
     });
   } catch (err) {
