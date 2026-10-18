@@ -578,7 +578,9 @@ async function extractSponsorFromLink(link, opportunity) {
       const user = await findUserByInvitationCode(code);
 
       if (!user) {
-        throw new Error('Le code du parrain du lien n\\'est pas enregistré dans Point Focal.');
+        const error = new Error('Le code du parrain du lien n\\'est pas enregistré dans Point Focal.');
+        error.code = 'UNREGISTERED_SPONSOR';
+        throw error;
       }
 
       return user.id;
@@ -598,6 +600,10 @@ async function extractSponsorFromLink(link, opportunity) {
 
     return null;
   } catch (error) {
+    if (error.code === 'UNREGISTERED_SPONSOR') {
+      throw error;
+    }
+
     return null;
   }
 }
