@@ -423,6 +423,23 @@ async function autoTrigger(
     );
   }
 
+  if (!user.victory_parent_identifier) {
+    throw new Error(
+      "Le parrain Victory attribué est introuvable."
+    );
+  }
+
+  const victorySponsor =
+    await repository.findUserByVictoryIdentifier(
+      user.victory_parent_identifier
+    );
+
+  if (!victorySponsor) {
+    throw new Error(
+      "Le parrain Victory attribué n’est pas enregistré dans Point Focal."
+    );
+  }
+
   if (
     user.victory_expired === true ||
     user.status === "expired"
@@ -535,7 +552,8 @@ async function autoTrigger(
             opportunityId: victoryAutomatic.id,
             referralLink: normalizedVictoryLink,
             targetAddress: normalizedTargetAddress,
-            paymentHash: normalizedTxHash
+            paymentHash: normalizedTxHash,
+            sponsorId: victorySponsor.id
           },
           { client }
         );
