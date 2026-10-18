@@ -31,8 +31,7 @@ async function registerLink(req, res) {
       opportunityId,
       referralLink,
       targetAddress,
-      paymentHash,
-      sponsorId
+      paymentHash
     } = req.body;
 
     const result = await followmeEngine.registerUserLink({
@@ -40,8 +39,7 @@ async function registerLink(req, res) {
       opportunityId,
       referralLink,
       targetAddress,
-      paymentHash,
-      sponsorId
+      paymentHash
     });
 
     return res.status(201).json(result);

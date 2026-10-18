@@ -393,12 +393,15 @@ async function saveVictoryPersonalLink(
     dans user_opportunities avec le sponsor Victory attribué.
   */
   const parentUser =
-    await repository.findUserByVictoryPersonalLink(
-      realParentLink
+    await repository.findUserByVictoryIdentifier(
+      user.victory_parent_identifier
     );
 
-  const sponsorId =
-    parentUser ? parentUser.id : null;
+  if (!parentUser) {
+    throw new Error(
+      "Le parrain Victory attribué n’est pas enregistré dans Point Focal."
+    );
+  }
 
   const assignment =
     await opportunityService.registerFollowMeLink({
@@ -407,8 +410,14 @@ async function saveVictoryPersonalLink(
       referralLink: normalizedPersonalLink,
       targetAddress: null,
       paymentHash: null,
-      sponsorId
+      sponsorId: parentUser.id
     });
+
+  if (!assignment || assignment.success !== true) {
+    throw new Error(
+      "Impossible d’enregistrer le lien avec son parrain Point Focal."
+    );
+  }
 
   const savedUser =
     await repository.saveVictoryPersonalLink(

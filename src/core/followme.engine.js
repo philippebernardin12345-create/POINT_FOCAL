@@ -100,13 +100,29 @@ async function registerUserLink({
       }
     }
 
-    // 7. Vérifier que le sponsor est présent dans la base (si requis)
-    if (opportunity.requiresSponsorInDb === true && extractedSponsorId) {
-      const sponsor = await findUserById(extractedSponsorId);
+    // 7. Chaque nouveau lien doit être rattaché à un membre existant de Point Focal.
+    // Le sponsor reçu en interne ou le parrain structurel sont des sources de
+    // confiance côté serveur; un code extrait du lien, s'il existe, prévaut.
+    const trustedSponsorId = sponsorId || user.sponsor_id || null;
 
-      if (!sponsor) {
-        throw new Error('Le sponsor associé à ce lien n\'est pas enregistré dans Point Focal');
-      }
+    if (
+      sponsorId &&
+      extractedSponsorId &&
+      String(sponsorId) !== String(extractedSponsorId)
+    ) {
+      throw new Error('Le parrain du lien ne correspond pas au parrain attribué.');
+    }
+
+    const resolvedSponsorId = extractedSponsorId || trustedSponsorId;
+
+    if (!resolvedSponsorId) {
+      throw new Error('Le parrain associé à ce lien doit déjà être enregistré dans Point Focal.');
+    }
+
+    const registeredSponsor = await findUserById(resolvedSponsorId);
+
+    if (!registeredSponsor) {
+      throw new Error('Le parrain associé à ce lien n\'est pas enregistré dans Point Focal.');
     }
 
     // 8. Vérifier les doublons
@@ -118,7 +134,7 @@ async function registerUserLink({
         referralLink,
         targetAddress,
         paymentHash,
-        sponsorId: extractedSponsorId || sponsorId
+        sponsorId: resolvedSponsorId
       });
 
       return {
@@ -145,8 +161,7 @@ async function registerUserLink({
 
       // 11. Déterminer et effectuer le placement dans UNE transaction.
       const transactionResult = await executeTransaction(async (client) => {
-        const effectiveSponsorId =
-          extractedSponsorId || sponsorId || user.sponsor_id || null;
+        const effectiveSponsorId = resolvedSponsorId;
 
         let sponsorJoinedOpportunity = false;
 
@@ -562,9 +577,13 @@ async function extractSponsorFromLink(link, opportunity) {
     if (code) {
       const user = await findUserByInvitationCode(code);
 
-      if (user) {
-        return user.id;
+      if (!user) {
+        const error = new Error('Le code du parrain du lien n\'est pas enregistré dans Point Focal.');
+        error.code = 'UNREGISTERED_SPONSOR';
+        throw error;
       }
+
+      return user.id;
     }
 
     // Si pas de code dans les paramètres, essayer d'extraire depuis l'URL
@@ -581,6 +600,10 @@ async function extractSponsorFromLink(link, opportunity) {
 
     return null;
   } catch (error) {
+    if (error.code === 'UNREGISTERED_SPONSOR') {
+      throw error;
+    }
+
     return null;
   }
 }

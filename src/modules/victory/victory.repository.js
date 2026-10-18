@@ -262,6 +262,23 @@ async function findUserByVictoryPersonalLink(
 
   return result.rows[0] || null;
 }
+async function findUserByVictoryIdentifier(victoryIdentifier) {
+  const result = await db.query(
+    `
+    SELECT
+      id,
+      victory_identifier,
+      victory_personal_link
+    FROM users
+    WHERE victory_identifier = $1
+    LIMIT 1
+    `,
+    [String(victoryIdentifier || "").trim()]
+  );
+
+  return result.rows[0] || null;
+}
+
 module.exports = {
   findUserWithSponsor,
   findOldestAvailableVictorySponsor,
@@ -270,5 +287,6 @@ module.exports = {
   reactivateVictoryUser,
   saveVictoryParentIdentifier,
   saveVictoryPersonalLink,
-  findUserByVictoryPersonalLink
+  findUserByVictoryPersonalLink,
+  findUserByVictoryIdentifier
 };

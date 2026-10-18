@@ -9,6 +9,7 @@ async function findUserPaymentStart(userId) {
       status,
       campaign_id,
       victory_assigned_at,
+      victory_parent_identifier,
       victory_started_at,
       victory_expires_at,
       victory_expired,
