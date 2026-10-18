@@ -376,13 +376,9 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
 
   const sponsorIdentifier = String(sponsorValue || "").trim();
 
-  if (
-    !sponsorInput ||
-    !/\breadonly(?:\s|=|\/|>)/i.test(sponsorInput) ||
-    !sponsorIdentifier
-  ) {
+  if (!sponsorInput || !sponsorIdentifier) {
     throw new Error(
-      "Ce lien Victory Automatic ne correspond pas à un compte existant. Vérifiez le lien personnel saisi."
+      "Impossible d’identifier le parrain depuis ce lien Victory Automatic. Vérifiez le lien personnel saisi."
     );
   }
 
