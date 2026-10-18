@@ -44,7 +44,9 @@ global.fetch = async (url) => ({
   ok: true,
   url: String(url),
   async text() {
-    return '<input wire:model="sponsor_name" value="' + linkSponsorIdentifier + '">';
+    return '<div wire:snapshot="{&quot;data&quot;:{&quot;sponsor&quot;:&quot;' +
+      linkSponsorIdentifier +
+      '&quot;,&quot;sponsor_name&quot;:&quot;coeur axelle &quot;},&quot;memo&quot;:{}}"></div>';
   }
 });
 
