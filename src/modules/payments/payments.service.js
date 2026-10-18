@@ -367,13 +367,13 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
   }
 
   const html = await response.text();
-  const snapshotAttribute = html.match(
-    /\bwire:snapshot=["']([^"']+)["']/i
-  )?.[1];
+  const snapshotAttributeMatch = html.match(
+    /\bwire:snapshot\s*=\s*(["'])([\s\S]*?)\1/i
+  );
 
   let snapshot;
   try {
-    const decodedSnapshot = String(snapshotAttribute || "")
+    const decodedSnapshot = String(snapshotAttributeMatch?.[2] || "")
       .replace(/&quot;/gi, '"')
       .replace(/&#0*34;/gi, '"')
       .replace(/&#x0*22;/gi, '"')
