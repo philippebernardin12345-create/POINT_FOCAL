@@ -122,7 +122,7 @@ async function registerUserLink({
     const registeredSponsor = await findUserById(resolvedSponsorId);
 
     if (!registeredSponsor) {
-      throw new Error('Le parrain associé à ce lien n\\'est pas enregistré dans Point Focal.');
+      throw new Error('Le parrain associé à ce lien n\'est pas enregistré dans Point Focal.');
     }
 
     // 8. Vérifier les doublons
@@ -578,7 +578,7 @@ async function extractSponsorFromLink(link, opportunity) {
       const user = await findUserByInvitationCode(code);
 
       if (!user) {
-        const error = new Error('Le code du parrain du lien n\\'est pas enregistré dans Point Focal.');
+        const error = new Error('Le code du parrain du lien n\'est pas enregistré dans Point Focal.');
         error.code = 'UNREGISTERED_SPONSOR';
         throw error;
       }
