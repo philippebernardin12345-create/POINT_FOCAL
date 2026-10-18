@@ -212,7 +212,7 @@ test("Victory payment rejects an assigned sponsor absent from Point Focal", asyn
       "user-42",
       "https://victoryautomatic.com/user/register/member-43"
     ),
-    /parrain du lien Victory Automatic n’est pas enregistré/i
+    /parrain Victory attribué n’est pas enregistré/i
   );
 });
 
