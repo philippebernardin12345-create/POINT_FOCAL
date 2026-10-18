@@ -577,9 +577,11 @@ async function extractSponsorFromLink(link, opportunity) {
     if (code) {
       const user = await findUserByInvitationCode(code);
 
-      if (user) {
-        return user.id;
+      if (!user) {
+        throw new Error('Le code du parrain du lien n\\'est pas enregistré dans Point Focal.');
       }
+
+      return user.id;
     }
 
     // Si pas de code dans les paramètres, essayer d'extraire depuis l'URL
