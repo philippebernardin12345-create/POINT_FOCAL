@@ -466,6 +466,12 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
     user.victory_parent_identifier || ""
   ).trim();
 
+  if (!assignedSponsorIdentifier) {
+    throw new Error(
+      "Le parrain Victory attribué est introuvable."
+    );
+  }
+
   if (!/^[a-zA-Z0-9._-]+$/.test(assignedSponsorIdentifier)) {
     throw new Error(
       "Le parrain Victory attribué est invalide."
