@@ -4,6 +4,7 @@ const paymentsController = require("./payments.controller");
 
 const router = express.Router();
 
+router.post("/validate-victory-link", authenticate, paymentsController.validateVictoryLink);
 router.post("/auto-trigger", authenticate, paymentsController.autoTrigger);
 
 module.exports = router;
