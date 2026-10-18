@@ -445,11 +445,37 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
     );
   }
 
-  const { sponsorIdentifier } =
+  const { sponsorIdentifier: linkOwnerIdentifier } =
     await verifyVictoryAccountExists(victoryIdentifier);
 
+  if (
+    linkOwnerIdentifier.toLowerCase() !==
+    victoryIdentifier.toLowerCase()
+  ) {
+    throw new Error(
+      "Le lien Victory Automatic ne correspond pas à l’identifiant indiqué."
+    );
+  }
+
+  /*
+    Le champ data.sponsor de la page d'inscription publique désigne le
+    propriétaire du lien saisi, pas le parrain Point Focal attribué au membre.
+    Ce dernier est enregistré côté serveur dans victory_parent_identifier.
+  */
+  const assignedSponsorIdentifier = String(
+    user.victory_parent_identifier || ""
+  ).trim();
+
+  if (!/^[a-zA-Z0-9._-]+$/.test(assignedSponsorIdentifier)) {
+    throw new Error(
+      "Le parrain Victory attribué est invalide."
+    );
+  }
+
   const victorySponsor =
-    await repository.findUserByVictoryIdentifier(sponsorIdentifier);
+    await repository.findUserByVictoryIdentifier(
+      assignedSponsorIdentifier
+    );
 
   if (!victorySponsor) {
     throw new Error(
