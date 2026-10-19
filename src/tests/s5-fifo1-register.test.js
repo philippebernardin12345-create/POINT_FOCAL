@@ -5,6 +5,7 @@ const authRepository = require("../modules/auth/auth.repository");
 const db = require("../config/db");
 const runtime = require("../db/v106-runtime");
 const email = require("../config/email");
+const notificationsService = require("../modules/notifications/notifications.service");
 
 const originalSendEmail = email.sendEmail;
 email.sendEmail = async () => ({ accepted: true });
@@ -55,6 +56,11 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInvi
   });
   replace(authRepository, "saveEmailOtp", async () => {
     events.push("saveOtp");
+  });
+  replace(notificationsService, "notifyRegistration", async (userId) => {
+    assert.equal(userId, createdUser.id);
+    events.push("notifyRegistration");
+    return { id: "notification-1" };
   });
   replace(db, "withTransaction", async (callback) => {
     events.push("begin");
@@ -112,6 +118,7 @@ test("S5 FIFO 1 - une inscription invitée en LEADER_LAUNCH va à root, sans FIF
 
   assert.equal(createdUser.sponsor_id, root.id);
   assert.equal(result.sponsorAssignment, "root");
+  assert.ok(events.indexOf("notifyRegistration") > events.indexOf("saveOtp"));
   assert.equal(events.includes("fifo"), false);
   assert.equal(
     events.some((event) => Array.isArray(event) && event[0] === "placement"),
@@ -130,6 +137,7 @@ test("S5 FIFO 1 - une inscription non invitée est refusée pendant LEADER_LAUNC
 
   assert.match(error.message, /invitation/i);
   assert.equal(events.includes("createUser"), false);
+  assert.equal(events.includes("notifyRegistration"), false);
   assert.equal(events.includes("fifo"), false);
   assert.equal(events.includes("rollback"), true);
 });
