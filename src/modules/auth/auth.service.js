@@ -315,6 +315,13 @@ async function register(payload) {
       "Votre compte a été rattaché à la racine Point Focal.";
   }
 
+  // Notification interne de bienvenue, créée après la création réussie du compte.
+  try {
+    await notificationsService.notifyRegistration(user.id);
+  } catch (error) {
+    console.error("[notifications] Notification d'inscription non bloquante :", error.message);
+  }
+
   return {
     user,
     sponsorAssignment,
