@@ -7,12 +7,19 @@ const notificationsService = require("../notifications/notifications.service");
 const { signToken } = require("../../config/jwt");
 const { getSponsorWhatsappContact } = require("../../utils/sponsor-contact");
 const { sendEmail } = require("../../config/email");
+const { isValidPassword } = require("../../utils/validators");
 const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 
 const ROOT_INVITATION_CODE = "ABCD1000";
 
 function generateOtp() {
   return crypto.randomInt(100000, 1000000).toString();
+}
+
+function hashOtp(otp) {
+  const secret = String(process.env.JWT_SECRET || "").trim();
+  if (!secret) throw new Error("JWT_SECRET is required to protect OTP values.");
+  return crypto.createHmac("sha256", secret).update(String(otp)).digest("hex");
 }
 
 async function register(payload) {
@@ -64,6 +71,10 @@ async function register(payload) {
     throw new Error(
       "Les mots de passe ne correspondent pas."
     );
+  }
+
+  if (!isValidPassword(password, 12) || Buffer.byteLength(password, "utf8") > 72) {
+    throw new Error("Le mot de passe doit contenir au moins 12 caractères et au maximum 72 octets UTF-8.");
   }
 
   const existingUser =
@@ -280,7 +291,7 @@ async function register(payload) {
 
   await authRepository.saveEmailOtp(
     user.id,
-    otp,
+    hashOtp(otp),
     otpExpiresAt
   );
 
@@ -451,7 +462,8 @@ async function login(payload) {
     email: user.email,
     campaignId: user.campaign_id,
     isRoot: user.is_root,
-    isLeader: user.is_leader
+    isLeader: user.is_leader,
+    tokenVersion: Number(user.token_version || 0)
   });
 
   console.log(
@@ -515,7 +527,7 @@ async function resendOtp(payload) {
   const otp = generateOtp();
   const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-  await authRepository.saveEmailOtp(user.id, otp, otpExpiresAt);
+  await authRepository.saveEmailOtp(user.id, hashOtp(otp), otpExpiresAt);
 
   await sendEmail({
     to: user.email,
@@ -558,7 +570,7 @@ async function confirmOtp(payload) {
     const user =
       await authRepository.confirmEmailByOtp(
         normalizedEmail,
-        otp,
+        [hashOtp(otp), otp],
         { client }
       );
 
@@ -838,9 +850,9 @@ async function resetPassword(payload) {
     );
   }
 
-  if (password.length < 6) {
+  if (!isValidPassword(password, 12) || Buffer.byteLength(password, "utf8") > 72) {
     throw new Error(
-      "Le mot de passe doit contenir au moins 6 caractères."
+      "Le mot de passe doit contenir au moins 12 caractères et au maximum 72 octets UTF-8."
     );
   }
 
