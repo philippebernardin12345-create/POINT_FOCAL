@@ -522,7 +522,7 @@ async function resendOtp(payload) {
   const otp = generateOtp();
   const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-  await authRepository.saveEmailOtp(user.id, hashOtp(otp), otpExpiresAt);
+  await authRepository.saveEmailOtp(user.id, hashOtp(otp, process.env.JWT_SECRET), otpExpiresAt);
 
   try {
     await sendEmail({
@@ -566,7 +566,7 @@ async function confirmOtp(payload) {
     const user =
       await authRepository.confirmEmailByOtp(
         normalizedEmail,
-        [hashOtp(otp), otp],
+        [hashOtp(otp, process.env.JWT_SECRET), otp],
         { client }
       );
 
