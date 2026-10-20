@@ -517,11 +517,11 @@ async function resendOtp(payload) {
   const user = await authRepository.findUserByEmail(normalizedEmail);
 
   if (!user) {
-    throw new Error("Compte utilisateur introuvable.");
+    return { message: "Si un compte doit être confirmé, un nouveau code sera envoyé à l’adresse associée." };
   }
 
   if (user.email_confirmed) {
-    throw new Error("Ce compte est déjà confirmé.");
+    return { message: "Si un compte doit être confirmé, un nouveau code sera envoyé à l’adresse associée." };
   }
 
   const otp = generateOtp();
@@ -529,19 +529,20 @@ async function resendOtp(payload) {
 
   await authRepository.saveEmailOtp(user.id, hashOtp(otp), otpExpiresAt);
 
-  await sendEmail({
-    to: user.email,
-    subject: "Nouveau code de confirmation Point Focal",
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: "Nouveau code de confirmation Point Focal",
     html: "<h2>Confirmation Point Focal</h2>" +
       "<p>Votre nouveau code de confirmation est :</p>" +
       "<h1>" + otp + "</h1>" +
       "<p>Ce code expire dans 15 minutes.</p>"
-  });
+    });
+  } catch (error) {
+    console.error("[auth] OTP resend failed:", error.code || error.message);
+  }
 
-  return {
-    email: user.email,
-    message: "Un nouveau code OTP a été envoyé à votre email."
-  };
+  return { message: "Si un compte doit être confirmé, un nouveau code sera envoyé à l’adresse associée." };
 }
 
 async function confirmOtp(payload) {
