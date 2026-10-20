@@ -43,7 +43,7 @@ function isValidWhatsApp(whatsapp) {
  * Valide un mot de passe
  * 
  * @param {string} password - Mot de passe à valider
- * @param {number} minLength - Longueur minimale (défaut: 6)
+ * @param {number} minLength - Longueur minimale (défaut: 12)
  * @returns {boolean} - True si le mot de passe est valide
  */
 function isValidPassword(password, minLength = 12) {
