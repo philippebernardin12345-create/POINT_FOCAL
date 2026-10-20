@@ -22,15 +22,10 @@ async function getNotifications(req, res) {
 
     const result = await notificationsService.getNotifications(userId, page, limit, read);
 
-    return success(res, result.notifications, "Notifications récupérées avec succès", {
-      page,
-      limit,
-      total: result.total,
-      pages: Math.ceil(result.total / limit)
-    });
-  } catch (error) {
+    return success(res, result.notifications, "Notifications récupérées avec succès");
+  } catch (err) {
     logger.error("[Notifications] Erreur getNotifications:", error);
-    return error(res, error.message || "Erreur lors de la récupération des notifications");
+    return error(res, err.message || "Erreur lors de la récupération des notifications");
   }
 }
 
@@ -44,9 +39,9 @@ async function getUnreadCount(req, res) {
     const count = await notificationsService.getUnreadCount(userId);
 
     return success(res, { count }, "Nombre de notifications non lues récupéré");
-  } catch (error) {
+  } catch (err) {
     logger.error("[Notifications] Erreur getUnreadCount:", error);
-    return error(res, error.message || "Erreur lors du comptage des notifications");
+    return error(res, err.message || "Erreur lors du comptage des notifications");
   }
 }
 
@@ -65,9 +60,9 @@ async function markAsRead(req, res) {
     }
 
     return success(res, notification, "Notification marquée comme lue");
-  } catch (error) {
+  } catch (err) {
     logger.error("[Notifications] Erreur markAsRead:", error);
-    return error(res, error.message || "Erreur lors du marquage de la notification");
+    return error(res, err.message || "Erreur lors du marquage de la notification");
   }
 }
 
@@ -81,9 +76,9 @@ async function markAllAsRead(req, res) {
     const count = await notificationsService.markAllAsRead(userId);
 
     return success(res, { count }, `${count} notification(s) marquée(s) comme lues`);
-  } catch (error) {
+  } catch (err) {
     logger.error("[Notifications] Erreur markAllAsRead:", error);
-    return error(res, error.message || "Erreur lors du marquage des notifications");
+    return error(res, err.message || "Erreur lors du marquage des notifications");
   }
 }
 
@@ -106,9 +101,9 @@ async function sendTestNotification(req, res) {
     });
 
     return success(res, result, "Notification de test envoyée avec succès");
-  } catch (error) {
+  } catch (err) {
     logger.error("[Notifications] Erreur sendTestNotification:", error);
-    return error(res, error.message || "Erreur lors de l'envoi de la notification de test");
+    return error(res, err.message || "Erreur lors de l'envoi de la notification de test");
   }
 }
 
