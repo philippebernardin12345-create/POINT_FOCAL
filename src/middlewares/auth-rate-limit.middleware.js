@@ -30,6 +30,40 @@ const confirmOtpLimiter = rateLimit({
   )
 });
 
+const forgotPasswordEmailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 3,
+  keyGenerator: emailKeyGenerator,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: frenchLimitHandler(
+    "Trop de demandes de réinitialisation. Réessayez plus tard.",
+    "PASSWORD_RESET_LIMIT"
+  )
+});
+
+const forgotPasswordIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: frenchLimitHandler(
+    "Trop de demandes de réinitialisation. Réessayez plus tard.",
+    "PASSWORD_RESET_LIMIT"
+  )
+});
+
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: frenchLimitHandler(
+    "Trop de tentatives. Réessayez plus tard.",
+    "PASSWORD_RESET_ATTEMPTS_LIMIT"
+  )
+});
+
 const resendOtpLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 3,
@@ -45,5 +79,8 @@ const resendOtpLimiter = rateLimit({
 module.exports = {
   confirmOtpLimiter,
   resendOtpLimiter,
+  forgotPasswordEmailLimiter,
+  forgotPasswordIpLimiter,
+  resetPasswordLimiter,
   emailKeyGenerator
 };
