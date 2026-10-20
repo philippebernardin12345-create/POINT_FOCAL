@@ -22,7 +22,12 @@ async function getNotifications(req, res) {
 
     const result = await notificationsService.getNotifications(userId, page, limit, read);
 
-    return success(res, result.notifications, "Notifications récupérées avec succès");
+    return success(res, result.notifications, "Notifications récupérées avec succès", 200, {
+      page,
+      limit,
+      total: result.total,
+      pages: Math.ceil(result.total / limit)
+    });
   } catch (err) {
     logger.error("[Notifications] Erreur getNotifications:", err);
     return error(res, err.message || "Erreur lors de la récupération des notifications");
