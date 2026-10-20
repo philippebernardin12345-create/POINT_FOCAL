@@ -26,6 +26,7 @@ test("GET notifications returns the notification array with a valid HTTP status"
     );
     assert.equal(res.statusCode, 200);
     assert.deepEqual(res.body.data, [notification]);
+    assert.deepEqual(res.body.meta, { page: 1, limit: 30, total: 1, pages: 1 });
   } finally {
     notificationsService.getNotifications = original;
   }
