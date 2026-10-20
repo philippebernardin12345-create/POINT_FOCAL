@@ -9,6 +9,7 @@
 
 const { findUserById } = require("../modules/auth/auth.repository");
 const { verifyToken } = require("../config/jwt");
+const { isTokenVersionCurrent } = require("../utils/token-version");
 
 /**
  * Middleware d'authentification principal
@@ -64,9 +65,7 @@ async function authenticate(req, res, next) {
       });
     }
 
-    const currentTokenVersion = Number(user.token_version || 0);
-    const tokenVersion = Number(decoded.tokenVersion ?? 0);
-    if (!Number.isInteger(tokenVersion) || tokenVersion !== currentTokenVersion) {
+    if (!isTokenVersionCurrent(decoded.tokenVersion, user.token_version)) {
       return res.status(401).json({ success: false, message: "Session révoquée. Veuillez vous reconnecter." });
     }
 
@@ -113,10 +112,7 @@ async function optionalAuth(req, res, next) {
 
         if (userId) {
           const user = await findUserById(userId);
-          const currentTokenVersion = Number(user?.token_version || 0);
-          const tokenVersion = Number(decoded.tokenVersion ?? 0);
-
-          if (user && tokenVersion === currentTokenVersion && user.status !== "blocked" && user.status !== "suspended") {
+          if (user && isTokenVersionCurrent(decoded.tokenVersion, user.token_version) && user.status !== "blocked" && user.status !== "suspended") {
             req.user = user;
             req.userId = userId;
           }
