@@ -47,7 +47,10 @@ jobs:
           node --check src/modules/payments/payments.service.js
           node --check src/modules/payments/payments.controller.js
           node --check src/modules/notifications/notifications.routes.js
+          node --check src/modules/notifications/notifications.controller.js
+          node --check src/utils/response.js
           node --check src/tests/notifications-admin-route.test.js
+          node --check src/tests/notifications-controller.test.js
           node --check src/modules/antifraud/antifraud.service.js
           node --check src/modules/antifraud/antifraud.repository.js
           node --check src/middlewares/antifraud.middleware.js
@@ -66,6 +69,8 @@ jobs:
         run: node --test src/tests/turnstile.middleware.test.js
       - name: Test admin-only notification route
         run: node --test src/tests/notifications-admin-route.test.js
+      - name: Test notification controller responses
+        run: node --test src/tests/notifications-controller.test.js
       - name: Run registration and prelaunch invitation tests
         run: node --test src/tests/s5-fifo1-register.test.js
       - name: Run anti-fraud registration signal tests
