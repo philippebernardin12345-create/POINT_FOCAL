@@ -202,7 +202,7 @@ async function saveEmailOtp(userId, otp, expiresAt) {
      SET email_otp = $1,
          email_otp_expires_at = $2
      WHERE id = $3
-     RETURNING id, email, email_otp, email_otp_expires_at`,
+     RETURNING id, email`,
     [otp, expiresAt, userId]
   );
 
@@ -211,7 +211,7 @@ async function saveEmailOtp(userId, otp, expiresAt) {
   return result.rows[0] || null;
 }
 
-async function confirmEmailByOtp(email, otp, options = {}) {
+async function confirmEmailByOtp(email, otpCandidates, options = {}) {
   const client = options.client;
 
   const result = await (client || db).query(
@@ -267,7 +267,7 @@ async function confirmEmailByOtp(email, otp, options = {}) {
     FROM runtime, leader_count
 
     WHERE u.email = $1
-      AND u.email_otp = $2
+      AND u.email_otp = ANY($2::text[])
       AND u.email_otp_expires_at > NOW()
 
     RETURNING
@@ -279,7 +279,7 @@ async function confirmEmailByOtp(email, otp, options = {}) {
       u.is_prelaunch_leader,
       u.link_active
     `,
-    [email, otp]
+    [email, otpCandidates]
   );
 
   console.log("[AUTH-DIAG]", {
@@ -514,6 +514,7 @@ async function updatePasswordAndClearResetToken(
     `
     UPDATE users
     SET password_hash = $1,
+        token_version = COALESCE(token_version, 0) + 1,
         password_reset_token = NULL,
         password_reset_expires_at = NULL
     WHERE id = $2
