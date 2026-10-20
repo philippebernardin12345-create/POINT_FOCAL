@@ -64,6 +64,12 @@ async function authenticate(req, res, next) {
       });
     }
 
+    const currentTokenVersion = Number(user.token_version || 0);
+    const tokenVersion = Number(decoded.tokenVersion ?? 0);
+    if (!Number.isInteger(tokenVersion) || tokenVersion !== currentTokenVersion) {
+      return res.status(401).json({ success: false, message: "Session révoquée. Veuillez vous reconnecter." });
+    }
+
     // 4. Vérifier que le compte est actif
     if (user.status === "blocked" || user.status === "suspended") {
       return res.status(403).json({
@@ -107,8 +113,10 @@ async function optionalAuth(req, res, next) {
 
         if (userId) {
           const user = await findUserById(userId);
+          const currentTokenVersion = Number(user?.token_version || 0);
+          const tokenVersion = Number(decoded.tokenVersion ?? 0);
 
-          if (user && user.status !== "blocked") {
+          if (user && tokenVersion === currentTokenVersion && user.status !== "blocked" && user.status !== "suspended") {
             req.user = user;
             req.userId = userId;
           }
