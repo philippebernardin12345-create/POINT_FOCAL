@@ -1,15 +1,9 @@
 const { Pool } = require("pg");
-
-const allowUnverifiedTestDatabaseTls =
-  process.env.CI_ALLOW_UNVERIFIED_TEST_DB_TLS === "true" &&
-  process.env.NODE_ENV !== "production" &&
-  Boolean(process.env.TEST_DATABASE_URL);
+const { buildDatabaseSslOptions } = require("../utils/database-ssl");
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: !allowUnverifiedTestDatabaseTls
-  },
+  ssl: buildDatabaseSslOptions(),
   family: 4
 });
 

@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const { isValidPassword } = require("../utils/validators");
 const { hashOtp } = require("../utils/otp");
 const { isTokenVersionCurrent } = require("../utils/token-version");
+const { buildDatabaseSslOptions } = require("../utils/database-ssl");
 
 test("password validation requires at least 12 characters by default", () => {
   assert.equal(isValidPassword("short-pass"), false);
@@ -24,4 +25,31 @@ test("password change revokes prior user tokens while legacy version zero tokens
   assert.equal(isTokenVersionCurrent(0, 0), true);
   assert.equal(isTokenVersionCurrent(0, 1), false);
   assert.equal(isTokenVersionCurrent("invalid", 0), false);
+});
+
+
+test("database TLS validates by default and accepts a configured CA", () => {
+  assert.deepEqual(buildDatabaseSslOptions({}), { rejectUnauthorized: true });
+  const ca = String.raw\`-----BEGIN CERTIFICATE-----\\nca-data\\n-----END CERTIFICATE-----\`;
+  assert.deepEqual(
+    buildDatabaseSslOptions({ DATABASE_SSL_CA: ca }),
+    { rejectUnauthorized: true, ca: "-----BEGIN CERTIFICATE-----\\nca-data\\n-----END CERTIFICATE-----" }
+  );
+});
+
+test("database TLS exception is limited to non-production CI test databases", () => {
+  const ciTestEnv = {
+    CI_ALLOW_UNVERIFIED_TEST_DB_TLS: "true",
+    TEST_DATABASE_URL: "postgres://test",
+    NODE_ENV: "test"
+  };
+  assert.deepEqual(buildDatabaseSslOptions(ciTestEnv), { rejectUnauthorized: false });
+  assert.deepEqual(
+    buildDatabaseSslOptions({ ...ciTestEnv, NODE_ENV: "production" }),
+    { rejectUnauthorized: true }
+  );
+  assert.deepEqual(
+    buildDatabaseSslOptions({ CI_ALLOW_UNVERIFIED_TEST_DB_TLS: "true", NODE_ENV: "test" }),
+    { rejectUnauthorized: true }
+  );
 });
