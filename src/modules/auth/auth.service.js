@@ -791,44 +791,48 @@ async function forgotPassword(email) {
  
 const resetLink =
   `${frontendUrl}/reset-password.html?token=${encodeURIComponent(resetToken)}`;
-  await sendEmail({
-    to: user.email,
-    subject: "Réinitialisation du mot de passe Point Focal",
-    html: `
-      <h2>Réinitialisation du mot de passe</h2>
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: "Réinitialisation du mot de passe Point Focal",
+      html: `
+        <h2>Réinitialisation du mot de passe</h2>
 
-      <p>
-        Une demande de réinitialisation a été effectuée
-        pour votre compte Point Focal.
-      </p>
+        <p>
+          Une demande de réinitialisation a été effectuée
+          pour votre compte Point Focal.
+        </p>
 
-      <p>
-        Cliquez sur le bouton ci-dessous pour choisir
-        un nouveau mot de passe :
-      </p>
+        <p>
+          Cliquez sur le bouton ci-dessous pour choisir
+          un nouveau mot de passe :
+        </p>
 
-      <p style="margin:25px 0;">
-        <a
-          href="${resetLink}"
-          style="
-            display:inline-block;
-            background:#F0B90B;
-            color:#0B0E11;
-            padding:12px 20px;
-            text-decoration:none;
-            font-weight:bold;
-            border-radius:6px;
-          "
-        >
-          Réinitialiser mon mot de passe
-        </a>
-      </p>
+        <p style="margin:25px 0;">
+          <a
+            href="${resetLink}"
+            style="
+              display:inline-block;
+              background:#F0B90B;
+              color:#0B0E11;
+              padding:12px 20px;
+              text-decoration:none;
+              font-weight:bold;
+              border-radius:6px;
+            "
+          >
+            Réinitialiser mon mot de passe
+          </a>
+        </p>
 
-      <p>
-        Ce lien expire dans 30 minutes.
-      </p>
-    `
-  });
+        <p>
+          Ce lien expire dans 30 minutes.
+        </p>
+      `
+    });
+  } catch (error) {
+    console.error("[auth] password reset email failed:", error.code || error.message);
+  }
 
   return {
     message:
