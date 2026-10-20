@@ -24,7 +24,7 @@ async function getNotifications(req, res) {
 
     return success(res, result.notifications, "Notifications récupérées avec succès");
   } catch (err) {
-    logger.error("[Notifications] Erreur getNotifications:", error);
+    logger.error("[Notifications] Erreur getNotifications:", err);
     return error(res, err.message || "Erreur lors de la récupération des notifications");
   }
 }
@@ -40,7 +40,7 @@ async function getUnreadCount(req, res) {
 
     return success(res, { count }, "Nombre de notifications non lues récupéré");
   } catch (err) {
-    logger.error("[Notifications] Erreur getUnreadCount:", error);
+    logger.error("[Notifications] Erreur getUnreadCount:", err);
     return error(res, err.message || "Erreur lors du comptage des notifications");
   }
 }
@@ -61,7 +61,7 @@ async function markAsRead(req, res) {
 
     return success(res, notification, "Notification marquée comme lue");
   } catch (err) {
-    logger.error("[Notifications] Erreur markAsRead:", error);
+    logger.error("[Notifications] Erreur markAsRead:", err);
     return error(res, err.message || "Erreur lors du marquage de la notification");
   }
 }
@@ -77,7 +77,7 @@ async function markAllAsRead(req, res) {
 
     return success(res, { count }, `${count} notification(s) marquée(s) comme lues`);
   } catch (err) {
-    logger.error("[Notifications] Erreur markAllAsRead:", error);
+    logger.error("[Notifications] Erreur markAllAsRead:", err);
     return error(res, err.message || "Erreur lors du marquage des notifications");
   }
 }
@@ -102,7 +102,7 @@ async function sendTestNotification(req, res) {
 
     return success(res, result, "Notification de test envoyée avec succès");
   } catch (err) {
-    logger.error("[Notifications] Erreur sendTestNotification:", error);
+    logger.error("[Notifications] Erreur sendTestNotification:", err);
     return error(res, err.message || "Erreur lors de l'envoi de la notification de test");
   }
 }
