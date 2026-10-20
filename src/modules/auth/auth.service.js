@@ -8,18 +8,13 @@ const { signToken } = require("../../config/jwt");
 const { getSponsorWhatsappContact } = require("../../utils/sponsor-contact");
 const { sendEmail } = require("../../config/email");
 const { isValidPassword } = require("../../utils/validators");
+const { hashOtp } = require("../../utils/otp");
 const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 
 const ROOT_INVITATION_CODE = "ABCD1000";
 
 function generateOtp() {
   return crypto.randomInt(100000, 1000000).toString();
-}
-
-function hashOtp(otp) {
-  const secret = String(process.env.JWT_SECRET || "").trim();
-  if (!secret) throw new Error("JWT_SECRET is required to protect OTP values.");
-  return crypto.createHmac("sha256", secret).update(String(otp)).digest("hex");
 }
 
 async function register(payload) {
@@ -291,7 +286,7 @@ async function register(payload) {
 
   await authRepository.saveEmailOtp(
     user.id,
-    hashOtp(otp),
+    hashOtp(otp, process.env.JWT_SECRET),
     otpExpiresAt
   );
 
