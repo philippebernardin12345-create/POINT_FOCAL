@@ -1,9 +1,15 @@
-function success(res, data = {}, message = "Succès", statusCode = 200) {
-  return res.status(statusCode).json({
+function success(res, data = {}, message = "Succès", statusCode = 200, meta = null) {
+  const payload = {
     success: true,
     message,
     data
-  });
+  };
+
+  if (meta) {
+    payload.meta = meta;
+  }
+
+  return res.status(statusCode).json(payload);
 }
 
 function error(res, message = "Erreur serveur", statusCode = 500) {
