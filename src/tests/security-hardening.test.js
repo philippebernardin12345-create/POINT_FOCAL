@@ -28,12 +28,18 @@ test("password change revokes prior user tokens while legacy version zero tokens
 });
 
 
+
 test("database TLS validates by default and accepts a configured CA", () => {
   assert.deepEqual(buildDatabaseSslOptions({}), { rejectUnauthorized: true });
-  const ca = String.raw\`-----BEGIN CERTIFICATE-----\\nca-data\\n-----END CERTIFICATE-----\`;
+  const caLines = [
+    "-----BEGIN CERTIFICATE-----",
+    "ca-data",
+    "-----END CERTIFICATE-----"
+  ];
+  const escapedCa = caLines.join(String.fromCharCode(92) + "n");
   assert.deepEqual(
-    buildDatabaseSslOptions({ DATABASE_SSL_CA: ca }),
-    { rejectUnauthorized: true, ca: "-----BEGIN CERTIFICATE-----\\nca-data\\n-----END CERTIFICATE-----" }
+    buildDatabaseSslOptions({ DATABASE_SSL_CA: escapedCa }),
+    { rejectUnauthorized: true, ca: caLines.join("\n") }
   );
 });
 
