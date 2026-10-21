@@ -1,8 +1,11 @@
 const { Pool } = require("pg");
-const { buildDatabaseSslOptions } = require("../utils/database-ssl");
+const {
+  buildDatabaseSslOptions,
+  stripDatabaseSslUrlParameters
+} = require("../utils/database-ssl");
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString: stripDatabaseSslUrlParameters(process.env.DATABASE_URL),
   ssl: buildDatabaseSslOptions(),
   family: 4
 });
