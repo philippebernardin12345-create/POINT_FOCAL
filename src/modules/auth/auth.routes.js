@@ -5,7 +5,10 @@ const { antifraudMiddleware } = require("../../middlewares/antifraud.middleware"
 const { turnstileMiddleware } = require("../../middlewares/turnstile.middleware");
 const {
   confirmOtpLimiter,
-  resendOtpLimiter
+  resendOtpLimiter,
+  forgotPasswordEmailLimiter,
+  forgotPasswordIpLimiter,
+  resetPasswordLimiter
 } = require("../../middlewares/auth-rate-limit.middleware");
 
 const router = express.Router();
@@ -35,10 +38,10 @@ router.post("/confirm-otp", confirmOtpLimiter, authController.confirmOtp);
 router.post("/resend-otp", resendOtpLimiter, authController.resendOtp);
 
 // Demande de réinitialisation du mot de passe
-router.post("/forgot-password", authController.forgotPassword);
+router.post("/forgot-password", forgotPasswordIpLimiter, forgotPasswordEmailLimiter, authController.forgotPassword);
 
 // Enregistrement du nouveau mot de passe
-router.post("/reset-password", authController.resetPassword);
+router.post("/reset-password", resetPasswordLimiter, authController.resetPassword);
 
 // Utilisateur connecté
 router.get("/me", authenticate, authController.me);

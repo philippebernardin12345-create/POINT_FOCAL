@@ -9,6 +9,7 @@
 
 const { findUserById } = require("../modules/auth/auth.repository");
 const { verifyToken } = require("../config/jwt");
+const { isTokenVersionCurrent } = require("../utils/token-version");
 
 /**
  * Middleware d'authentification principal
@@ -64,6 +65,10 @@ async function authenticate(req, res, next) {
       });
     }
 
+    if (!isTokenVersionCurrent(decoded.tokenVersion, user.token_version)) {
+      return res.status(401).json({ success: false, message: "Session révoquée. Veuillez vous reconnecter." });
+    }
+
     // 4. Vérifier que le compte est actif
     if (user.status === "blocked" || user.status === "suspended") {
       return res.status(403).json({
@@ -107,8 +112,7 @@ async function optionalAuth(req, res, next) {
 
         if (userId) {
           const user = await findUserById(userId);
-
-          if (user && user.status !== "blocked") {
+          if (user && isTokenVersionCurrent(decoded.tokenVersion, user.token_version) && user.status !== "blocked" && user.status !== "suspended") {
             req.user = user;
             req.userId = userId;
           }

@@ -7,6 +7,8 @@ const notificationsService = require("../notifications/notifications.service");
 const { signToken } = require("../../config/jwt");
 const { getSponsorWhatsappContact } = require("../../utils/sponsor-contact");
 const { sendEmail } = require("../../config/email");
+const { isValidPassword } = require("../../utils/validators");
+const { hashOtp } = require("../../utils/otp");
 const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 
 const ROOT_INVITATION_CODE = "ABCD1000";
@@ -64,6 +66,10 @@ async function register(payload) {
     throw new Error(
       "Les mots de passe ne correspondent pas."
     );
+  }
+
+  if (!isValidPassword(password, 12) || Buffer.byteLength(password, "utf8") > 72) {
+    throw new Error("Le mot de passe doit contenir au moins 12 caractères et au maximum 72 octets UTF-8.");
   }
 
   const existingUser =
@@ -280,7 +286,7 @@ async function register(payload) {
 
   await authRepository.saveEmailOtp(
     user.id,
-    otp,
+    hashOtp(otp, process.env.JWT_SECRET),
     otpExpiresAt
   );
 
@@ -451,7 +457,8 @@ async function login(payload) {
     email: user.email,
     campaignId: user.campaign_id,
     isRoot: user.is_root,
-    isLeader: user.is_leader
+    isLeader: user.is_leader,
+    tokenVersion: Number(user.token_version || 0)
   });
 
   console.log(
@@ -505,31 +512,32 @@ async function resendOtp(payload) {
   const user = await authRepository.findUserByEmail(normalizedEmail);
 
   if (!user) {
-    throw new Error("Compte utilisateur introuvable.");
+    return { message: "Si un compte doit être confirmé, un nouveau code sera envoyé à l’adresse associée." };
   }
 
   if (user.email_confirmed) {
-    throw new Error("Ce compte est déjà confirmé.");
+    return { message: "Si un compte doit être confirmé, un nouveau code sera envoyé à l’adresse associée." };
   }
 
   const otp = generateOtp();
   const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-  await authRepository.saveEmailOtp(user.id, otp, otpExpiresAt);
+  await authRepository.saveEmailOtp(user.id, hashOtp(otp, process.env.JWT_SECRET), otpExpiresAt);
 
-  await sendEmail({
-    to: user.email,
-    subject: "Nouveau code de confirmation Point Focal",
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: "Nouveau code de confirmation Point Focal",
     html: "<h2>Confirmation Point Focal</h2>" +
       "<p>Votre nouveau code de confirmation est :</p>" +
       "<h1>" + otp + "</h1>" +
       "<p>Ce code expire dans 15 minutes.</p>"
-  });
+    });
+  } catch (error) {
+    console.error("[auth] OTP resend failed:", error.code || error.message);
+  }
 
-  return {
-    email: user.email,
-    message: "Un nouveau code OTP a été envoyé à votre email."
-  };
+  return { message: "Si un compte doit être confirmé, un nouveau code sera envoyé à l’adresse associée." };
 }
 
 async function confirmOtp(payload) {
@@ -558,7 +566,7 @@ async function confirmOtp(payload) {
     const user =
       await authRepository.confirmEmailByOtp(
         normalizedEmail,
-        otp,
+        [hashOtp(otp, process.env.JWT_SECRET), otp],
         { client }
       );
 
@@ -783,44 +791,48 @@ async function forgotPassword(email) {
  
 const resetLink =
   `${frontendUrl}/reset-password.html?token=${encodeURIComponent(resetToken)}`;
-  await sendEmail({
-    to: user.email,
-    subject: "Réinitialisation du mot de passe Point Focal",
-    html: `
-      <h2>Réinitialisation du mot de passe</h2>
+  try {
+    await sendEmail({
+      to: user.email,
+      subject: "Réinitialisation du mot de passe Point Focal",
+      html: `
+        <h2>Réinitialisation du mot de passe</h2>
 
-      <p>
-        Une demande de réinitialisation a été effectuée
-        pour votre compte Point Focal.
-      </p>
+        <p>
+          Une demande de réinitialisation a été effectuée
+          pour votre compte Point Focal.
+        </p>
 
-      <p>
-        Cliquez sur le bouton ci-dessous pour choisir
-        un nouveau mot de passe :
-      </p>
+        <p>
+          Cliquez sur le bouton ci-dessous pour choisir
+          un nouveau mot de passe :
+        </p>
 
-      <p style="margin:25px 0;">
-        <a
-          href="${resetLink}"
-          style="
-            display:inline-block;
-            background:#F0B90B;
-            color:#0B0E11;
-            padding:12px 20px;
-            text-decoration:none;
-            font-weight:bold;
-            border-radius:6px;
-          "
-        >
-          Réinitialiser mon mot de passe
-        </a>
-      </p>
+        <p style="margin:25px 0;">
+          <a
+            href="${resetLink}"
+            style="
+              display:inline-block;
+              background:#F0B90B;
+              color:#0B0E11;
+              padding:12px 20px;
+              text-decoration:none;
+              font-weight:bold;
+              border-radius:6px;
+            "
+          >
+            Réinitialiser mon mot de passe
+          </a>
+        </p>
 
-      <p>
-        Ce lien expire dans 30 minutes.
-      </p>
-    `
-  });
+        <p>
+          Ce lien expire dans 30 minutes.
+        </p>
+      `
+    });
+  } catch (error) {
+    console.error("[auth] password reset email failed:", error.code || error.message);
+  }
 
   return {
     message:
@@ -838,9 +850,9 @@ async function resetPassword(payload) {
     );
   }
 
-  if (password.length < 6) {
+  if (!isValidPassword(password, 12) || Buffer.byteLength(password, "utf8") > 72) {
     throw new Error(
-      "Le mot de passe doit contenir au moins 6 caractères."
+      "Le mot de passe doit contenir au moins 12 caractères et au maximum 72 octets UTF-8."
     );
   }
 

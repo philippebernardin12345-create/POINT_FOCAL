@@ -1,10 +1,9 @@
 const { Pool } = require("pg");
+const { buildDatabaseSslOptions } = require("../utils/database-ssl");
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false
-  },
+  ssl: buildDatabaseSslOptions(),
   family: 4
 });
 

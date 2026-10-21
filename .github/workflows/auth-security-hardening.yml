@@ -1,0 +1,43 @@
+name: Auth Security Hardening Tests
+
+on:
+  pull_request:
+    paths:
+      - "src/middlewares/auth.middleware.js"
+      - "src/middlewares/auth-rate-limit.middleware.js"
+      - "src/modules/auth/**"
+      - "src/config/db.js"
+      - "src/utils/database-ssl.js"
+      - "src/utils/otp.js"
+      - "src/utils/token-version.js"
+      - "src/utils/validators.js"
+      - "src/tests/security-hardening.test.js"
+      - "src/migrations/017_user_token_version.sql"
+      - ".github/workflows/auth-security-hardening.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/middlewares/auth.middleware.js"
+      - "src/middlewares/auth-rate-limit.middleware.js"
+      - "src/modules/auth/**"
+      - "src/config/db.js"
+      - "src/utils/database-ssl.js"
+      - "src/utils/otp.js"
+      - "src/utils/token-version.js"
+      - "src/utils/validators.js"
+      - "src/tests/security-hardening.test.js"
+      - "src/migrations/017_user_token_version.sql"
+      - ".github/workflows/auth-security-hardening.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test src/tests/security-hardening.test.js
