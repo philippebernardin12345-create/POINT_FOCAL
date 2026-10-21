@@ -4,7 +4,10 @@ const assert = require("node:assert/strict");
 const { isValidPassword } = require("../utils/validators");
 const { hashOtp } = require("../utils/otp");
 const { isTokenVersionCurrent } = require("../utils/token-version");
-const { buildDatabaseSslOptions } = require("../utils/database-ssl");
+const {
+  buildDatabaseSslOptions,
+  stripDatabaseSslUrlParameters
+} = require("../utils/database-ssl");
 
 test("password validation requires at least 12 characters by default", () => {
   assert.equal(isValidPassword("short-pass"), false);
@@ -26,8 +29,6 @@ test("password change revokes prior user tokens while legacy version zero tokens
   assert.equal(isTokenVersionCurrent(0, 1), false);
   assert.equal(isTokenVersionCurrent("invalid", 0), false);
 });
-
-
 
 test("database TLS validates by default and accepts a configured CA", () => {
   assert.deepEqual(buildDatabaseSslOptions({}), { rejectUnauthorized: true });
@@ -58,4 +59,19 @@ test("database TLS exception is limited to non-production CI test databases", ()
     buildDatabaseSslOptions({ CI_ALLOW_UNVERIFIED_TEST_DB_TLS: "true", NODE_ENV: "test" }),
     { rejectUnauthorized: true }
   );
+});
+
+test("database SSL URL parameters cannot override the explicit TLS CA options", () => {
+  const sanitized = stripDatabaseSslUrlParameters(
+    "postgres://user:password@db.example.test:5432/postgres?sslmode=require&sslrootcert=%2Ftmp%2Froot.crt&sslcert=%2Ftmp%2Fclient.crt&sslkey=%2Ftmp%2Fclient.key&ssl=true&uselibpqcompat=true&application_name=point-focal"
+  );
+  const searchParams = new URL(sanitized).searchParams;
+
+  assert.equal(searchParams.has("sslmode"), false);
+  assert.equal(searchParams.has("sslrootcert"), false);
+  assert.equal(searchParams.has("sslcert"), false);
+  assert.equal(searchParams.has("sslkey"), false);
+  assert.equal(searchParams.has("ssl"), false);
+  assert.equal(searchParams.has("uselibpqcompat"), false);
+  assert.equal(searchParams.get("application_name"), "point-focal");
 });
