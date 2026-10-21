@@ -1,3 +1,26 @@
+const DATABASE_SSL_URL_PARAMETERS = [
+  "ssl",
+  "sslmode",
+  "sslrootcert",
+  "sslcert",
+  "sslkey",
+  "uselibpqcompat"
+];
+
+function stripDatabaseSslUrlParameters(connectionString) {
+  if (!connectionString) {
+    return connectionString;
+  }
+
+  const databaseUrl = new URL(connectionString);
+
+  for (const parameter of DATABASE_SSL_URL_PARAMETERS) {
+    databaseUrl.searchParams.delete(parameter);
+  }
+
+  return databaseUrl.toString();
+}
+
 function buildDatabaseSslOptions(env = process.env) {
   const allowUnverifiedTestDatabaseTls =
     env.CI_ALLOW_UNVERIFIED_TEST_DB_TLS === "true" &&
@@ -19,4 +42,7 @@ function buildDatabaseSslOptions(env = process.env) {
   return sslOptions;
 }
 
-module.exports = { buildDatabaseSslOptions };
+module.exports = {
+  buildDatabaseSslOptions,
+  stripDatabaseSslUrlParameters
+};
