@@ -27,10 +27,12 @@ jobs:
           node --check src/modules/opportunities/opportunities.repository.js
           node --check src/modules/opportunities/opportunities.registry.js
           node --check src/modules/payments/payments.service.js
+          node --check src/modules/payments/payments.repository.js
+          node --check src/tests/payments.repository.test.js
           node --check src/modules/victory-world/victory-world.repository.js
           node --check src/modules/victory-world/victory-world.service.js
           node --check src/tests/s7-opportunity-selection.test.js
           node --check src/tests/s7-opportunity-user-progress.test.js
           node --check src/tests/s7-payment-opportunity-membership.test.js
       - name: Run opportunity selection characterization tests
-        run: node --test src/tests/s7-opportunity-selection.test.js src/tests/s7-opportunity-user-progress.test.js src/tests/s7-payment-opportunity-membership.test.js
+        run: node --test src/tests/s7-opportunity-selection.test.js src/tests/s7-opportunity-user-progress.test.js src/tests/s7-payment-opportunity-membership.test.js src/tests/payments.repository.test.js

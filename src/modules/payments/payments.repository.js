@@ -65,9 +65,11 @@ async function findUserByVictoryIdentifier(victoryIdentifier) {
 async function savePayment(
   userId,
   campaignId,
+  opportunityId,
   txHash,
   targetAddress,
   amount,
+  amountRequired,
   options = {}
 ) {
   const client = options.client || db;
@@ -77,19 +79,28 @@ async function savePayment(
       INSERT INTO payments (
         user_id,
         campaign_id,
+        opportunity_id,
         tx_hash,
         target_address,
-        amount
+        network,
+        token,
+        amount,
+        amount_required,
+        amount_paid,
+        tx_status,
+        validated_at
       )
-      VALUES ($1, $2, $3, $4, $5)
+      VALUES ($1, $2, $3, $4, $5, 'BNB_CHAIN', 'USDT_BEP20', $6, $7, $6, 'validated', NOW())
       RETURNING *
     `,
     [
       userId,
       campaignId,
+      opportunityId,
       txHash,
       targetAddress,
-      amount
+      amount,
+      amountRequired
     ]
   );
 

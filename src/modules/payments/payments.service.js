@@ -597,14 +597,25 @@ async function autoTrigger(
         user.victory_assigned_at
       );
 
+    const victoryAutomatic =
+      await opportunityService.getOpportunityBySlug("victory-automatic");
+
+    if (!victoryAutomatic || !victoryAutomatic.id) {
+      throw new Error(
+        "L’opportunité Victory Automatic est introuvable."
+      );
+    }
+
     const activationResult = await withTransaction(async (client) => {
       const savedPayment =
         await repository.savePayment(
           userId,
           user.campaign_id,
+          victoryAutomatic.id,
           normalizedTxHash,
           normalizedTargetAddress,
           payment.amount,
+          MIN_USDT_AMOUNT,
           { client }
         );
 
@@ -625,15 +636,6 @@ async function autoTrigger(
       if (!savedVictoryLink) {
         throw new Error(
           "Impossible d’enregistrer le lien Victory Automatic personnel."
-        );
-      }
-
-      const victoryAutomatic =
-        await opportunityService.getOpportunityBySlug("victory-automatic");
-
-      if (!victoryAutomatic || !victoryAutomatic.id) {
-        throw new Error(
-          "L’opportunité Victory Automatic est introuvable."
         );
       }
 

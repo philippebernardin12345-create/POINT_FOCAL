@@ -38,6 +38,7 @@ const txHash = "0x" + "f".repeat(64);
 const transactionClient = { transaction: "payment-validation" };
 let transactionOpen = false;
 let registeredMembership = null;
+let savedPaymentCall = null;
 
 const originalFetch = global.fetch;
 global.fetch = async (url) => {
@@ -87,7 +88,10 @@ cacheModule(modulePaths.paymentRepository, {
     return identifier === "parent-1" ? { id: "parent-1" } : null;
   },
   async findPaymentByHash() { return null; },
-  async savePayment() { return { id: "payment-1" }; },
+  async savePayment(...args) {
+    savedPaymentCall = { args, transactionOpen };
+    return { id: "payment-1" };
+  },
   async saveVictoryPersonalLink(_userId, victoryLink) {
     return { victory_personal_link: victoryLink };
   },
@@ -173,6 +177,19 @@ test("validated Victory Automatic payment records opportunity membership in the 
   });
 
   assert.equal(result.success, true);
+  assert.deepEqual(savedPaymentCall, {
+    args: [
+      "user-42",
+      "campaign-1",
+      "va-opportunity",
+      txHash,
+      targetAddress,
+      2.03,
+      2.03,
+      { client: transactionClient }
+    ],
+    transactionOpen: true
+  });
   assert.equal(paymentService.resolvePaymentTargetAddress(targetAddress), targetAddress);
   const secondAccountAddress = "0x" + "b".repeat(40);
   assert.equal(paymentService.resolvePaymentTargetAddress(secondAccountAddress), secondAccountAddress);
