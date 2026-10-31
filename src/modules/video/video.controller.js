@@ -31,3 +31,45 @@ async function startVideo(req, res) {
       data: session
     });
   } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erreur lors du démarrage de la vidéo."
+    });
+  }
+}
+
+async function updateProgress(req, res) {
+  try {
+    const userId = req.user.id;
+
+    // Le corps de la requête (watchedSeconds) est volontairement ignoré.
+    const session = await videoService.updateProgress(userId);
+
+    return res.status(200).json({
+      success: true,
+      data: session
+    });
+  } catch (error) {
+    console.error(error);
+
+    if (error.statusCode === 400) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Erreur lors de la mise à jour de la progression."
+    });
+  }
+}
+
+module.exports = {
+  getVideoSession,
+  startVideo,
+  updateProgress
+};
