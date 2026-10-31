@@ -2,68 +2,82 @@ const videoRepository = require("./video.repository");
 
 const VIDEO_REQUIRED_SECONDS = 200;
 
-async function getOrCreateVideoSession(userId) {
+async function loadOrCreateSession(userId) {
   let session = await videoRepository.findVideoStateByUserId(userId);
 
   if (!session) {
-    session = await videoRepository.createVideoSession(userId);
+    await videoRepository.createVideoSession(userId);
+    session = await videoRepository.findVideoStateByUserId(userId);
   }
+
+  return session;
+}
+
+// Secondes restantes, calculées depuis l'heure du clic sur YouTube.
+function computeRemainingSeconds(session) {
+  if (session.is_completed === true) return 0;
+  if (!session.watch_started_at) return VIDEO_REQUIRED_SECONDS;
+
+  const elapsed = Math.max(0, Number(session.watch_elapsed) || 0);
+
+  return Math.max(0, Math.ceil(VIDEO_REQUIRED_SECONDS - elapsed));
+}
+
+async function getOrCreateVideoSession(userId) {
+  const session = await loadOrCreateSession(userId);
 
   return formatVideoSession(session);
 }
 
-async function updateProgress(userId, watchedSeconds) {
-  let session = await videoRepository.findVideoStateByUserId(userId);
+// Appelé au clic sur « Ouvrir dans YouTube » : lance le chrono (une seule fois).
+async function startVideo(userId) {
+  const session = await loadOrCreateSession(userId);
 
-  if (!session) {
-    session = await videoRepository.createVideoSession(userId);
-  }
-
-  /*
-   * Une vidéo déjà validée est définitive.
-   * Aucun nouvel appel ne peut la remettre à zéro
-   * ou la rendre incomplète.
-   */
   if (session.is_completed === true) {
     return formatVideoSession(session);
   }
 
-  const clientSeconds = Math.max(
-    0,
-    Math.floor(Number(watchedSeconds) || 0)
-  );
+  await videoRepository.startVideoWatch(userId);
 
-  const startedAtMs = new Date(session.started_at).getTime();
+  const updated = await videoRepository.findVideoStateByUserId(userId);
 
-  if (!Number.isFinite(startedAtMs)) {
-    throw new Error("Session vidéo invalide.");
+  return formatVideoSession(updated);
+}
+
+/*
+ * La valeur envoyée par le navigateur (watchedSeconds) est totalement
+ * ignorée. La vidéo n'est validée que si 200 secondes se sont réellement
+ * écoulées depuis le clic sur YouTube, mesurées par le serveur.
+ */
+async function updateProgress(userId) {
+  const session = await loadOrCreateSession(userId);
+
+  // Une vidéo déjà validée est définitive.
+  if (session.is_completed === true) {
+    return formatVideoSession(session);
   }
 
-  const elapsedSeconds = Math.max(
-    0,
-    Math.floor((Date.now() - startedAtMs) / 1000)
-  );
+  if (!session.watch_started_at) {
+    const error = new Error(
+      "Ouvrez d'abord la vidéo YouTube avant de continuer."
+    );
+    error.statusCode = 400;
+    throw error;
+  }
 
-  /*
-   * Le navigateur ne peut pas déclarer plus de temps
-   * que le temps réellement écoulé côté serveur.
-   */
-  const verifiedSeconds = Math.min(
-    clientSeconds,
-    elapsedSeconds,
-    VIDEO_REQUIRED_SECONDS
-  );
+  if (computeRemainingSeconds(session) > 0) {
+    return formatVideoSession(session);
+  }
 
-  const isCompleted =
-    verifiedSeconds >= VIDEO_REQUIRED_SECONDS;
-
-  session = await videoRepository.updateVideoProgress(
+  await videoRepository.updateVideoProgress(
     userId,
-    verifiedSeconds,
-    isCompleted
+    VIDEO_REQUIRED_SECONDS,
+    true
   );
 
-  return formatVideoSession(session);
+  const updated = await videoRepository.findVideoStateByUserId(userId);
+
+  return formatVideoSession(updated);
 }
 
 async function isVideoCompleted(userId) {
@@ -83,12 +97,10 @@ function formatVideoSession(session) {
     id: session.id,
     userId: session.user_id,
     startedAt: session.started_at,
+    started: Boolean(session.watch_started_at),
     watchedSeconds: session.watched_seconds,
     requiredSeconds: VIDEO_REQUIRED_SECONDS,
-    remainingSeconds: Math.max(
-      0,
-      VIDEO_REQUIRED_SECONDS - Number(session.watched_seconds || 0)
-    ),
+    remainingSeconds: computeRemainingSeconds(session),
     isCompleted: session.is_completed,
     completedAt: session.completed_at
   };
@@ -97,6 +109,7 @@ function formatVideoSession(session) {
 module.exports = {
   VIDEO_REQUIRED_SECONDS,
   getOrCreateVideoSession,
+  startVideo,
   updateProgress,
   isVideoCompleted
 };
