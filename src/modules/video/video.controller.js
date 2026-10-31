@@ -20,31 +20,14 @@ async function getVideoSession(req, res) {
   }
 }
 
-async function updateProgress(req, res) {
+async function startVideo(req, res) {
   try {
     const userId = req.user.id;
-    const { watchedSeconds } = req.body;
 
-    const session = await videoService.updateProgress(
-      userId,
-      watchedSeconds
-    );
+    const session = await videoService.startVideo(userId);
 
     return res.status(200).json({
       success: true,
       data: session
     });
   } catch (error) {
-    console.error(error);
-
-    return res.status(500).json({
-      success: false,
-      message: "Erreur lors de la mise à jour de la progression."
-    });
-  }
-}
-
-module.exports = {
-  getVideoSession,
-  updateProgress
-};
