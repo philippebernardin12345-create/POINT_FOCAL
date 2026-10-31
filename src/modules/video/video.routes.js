@@ -1,3 +1,4 @@
+
 const express = require("express");
 const router = express.Router();
 
@@ -6,7 +7,8 @@ const { authenticate } = require("../../middlewares/auth.middleware");
 
 router.get("/session", authenticate, videoController.getVideoSession);
 
+router.post("/start", authenticate, videoController.startVideo);
+
 router.post("/progress", authenticate, videoController.updateProgress);
 
 module.exports = router;
-
