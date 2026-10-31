@@ -9,3 +9,4 @@ router.get("/session", authenticate, videoController.getVideoSession);
 router.post("/progress", authenticate, videoController.updateProgress);
 
 module.exports = router;
+
