@@ -1,6 +1,6 @@
 const videoRepository = require("./video.repository");
 
-const VIDEO_REQUIRED_SECONDS = 120;
+const VIDEO_REQUIRED_SECONDS = 200;
 
 async function loadOrCreateSession(userId) {
   let session = await videoRepository.findVideoStateByUserId(userId);
