@@ -1,5 +1,5 @@
-
 const paymentsService = require("./payments.service");
+const repository = require("./payments.repository");
 
 async function validateVictoryLink(req, res) {
   try {
@@ -38,7 +38,44 @@ async function autoTrigger(req, res) {
   }
 }
 
+async function getBusinessInfo(req, res) {
+  try {
+    const slug = String(req.params.slug || "").trim().toLowerCase();
+
+    if (!/^[a-z0-9-]+$/.test(slug)) {
+      return res.status(400).json({
+        success: false,
+        message: "Business invalide."
+      });
+    }
+
+    const business = await repository.findBusinessBySlug(slug);
+
+    if (!business || !business.actif) {
+      return res.status(404).json({
+        success: false,
+        message: "Business introuvable."
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      business: {
+        slug: business.slug,
+        nom: business.nom,
+        montant: Number(business.montant_provision)
+      }
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: "Impossible de charger les informations du business."
+    });
+  }
+}
+
 module.exports = {
   autoTrigger,
-  validateVictoryLink
+  validateVictoryLink,
+  getBusinessInfo
 };
