@@ -185,7 +185,8 @@ function validateTransactionHash(txHash) {
 async function verifyUsdtPayment(
   txHash,
   adresseCible,
-  victoryAssignedAt
+  victoryAssignedAt,
+  amountRequired
 ) {
   const receipt =
     await web3.eth.getTransactionReceipt(
@@ -306,12 +307,9 @@ async function verifyUsdtPayment(
       transferLog
     );
 
-  if (
-    payment.amount <
-    MIN_USDT_AMOUNT
-  ) {
+  if (payment.amount < amountRequired) {
     throw new Error(
-      `Montant insuffisant. Minimum requis : ${MIN_USDT_AMOUNT} USDT.`
+      `Montant insuffisant. Minimum requis : ${amountRequired} USDT.`
     );
   }
 
@@ -590,11 +588,30 @@ async function autoTrigger(
     );
   }
 
+    const business =
+      await repository.findBusinessBySlug("victory-automatic");
+
+    if (!business || !business.actif) {
+      throw new Error(
+        "Ce business n’est pas disponible actuellement."
+      );
+    }
+
+    const amountRequired =
+      Number(business.montant_provision);
+
+    if (!amountRequired || Number.isNaN(amountRequired)) {
+      throw new Error(
+        "Le montant de la provision n’est pas configuré."
+      );
+    }
+
     const payment =
       await verifyUsdtPayment(
         normalizedTxHash,
         normalizedTargetAddress,
-        user.victory_assigned_at
+        user.victory_assigned_at,
+        amountRequired
       );
 
     const victoryAutomatic =
@@ -615,7 +632,7 @@ async function autoTrigger(
           normalizedTxHash,
           normalizedTargetAddress,
           payment.amount,
-          MIN_USDT_AMOUNT,
+          amountRequired,
           { client }
         );
 
@@ -737,4 +754,4 @@ module.exports = {
   autoTrigger,
   validateVictoryLinkForUser,
   resolvePaymentTargetAddress
-}; 
+};
