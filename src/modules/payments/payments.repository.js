@@ -62,6 +62,20 @@ async function findUserByVictoryIdentifier(victoryIdentifier) {
   return result.rows[0] || null;
 }
 
+async function findBusinessBySlug(slug) {
+  const result = await db.query(
+    `
+    SELECT id, slug, nom, montant_provision, genere_lien_pf, actif
+    FROM pf_businesses
+    WHERE slug = $1
+    LIMIT 1
+    `,
+    [slug]
+  );
+
+  return result.rows[0] || null;
+}
+
 async function savePayment(
   userId,
   campaignId,
@@ -201,10 +215,12 @@ async function activatePointFocalLink(
 
   return result.rows[0] || null;
 }
+
 module.exports = {
   findUserPaymentStart,
   findPaymentByHash,
   findUserByVictoryIdentifier,
+  findBusinessBySlug,
   savePayment,
   saveVictoryPersonalLink,
   markUserVictoryExpired,
