@@ -156,5 +156,8 @@ router.post("/emergency/resume", authenticateAdmin, adminController.emergencyRes
  * Statut de l'arrêt d'urgence
  */
 router.get("/emergency/status", authenticateAdmin, adminController.emergencyStatus);
+const adminProvision = require("./admin-provision.controller");
+router.get("/provision-settings", authenticateAdmin, adminProvision.listProvisionSettings);
+router.put("/provision-settings/:slug", authenticateAdmin, adminProvision.updateProvisionSettings);
 
 module.exports = router;
