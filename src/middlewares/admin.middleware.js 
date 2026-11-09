@@ -1,0 +1,35 @@
+const db = require("../config/db");
+
+async function requireAdminOnly(req, res, next) {
+  try {
+    if (!req.user || !req.user.id) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentification requise."
+      });
+    }
+
+    const result = await db.query(
+      "SELECT is_admin FROM users WHERE id = $1 LIMIT 1",
+      [req.user.id]
+    );
+
+    if (!result.rows[0] || result.rows[0].is_admin !== true) {
+      return res.status(403).json({
+        success: false,
+        message: "Accès administrateur requis."
+      });
+    }
+
+    next();
+  } catch (error) {
+    console.error("[Admin] Erreur:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Erreur interne."
+    });
+  }
+}
+
+module.exports = { requireAdminOnly };
