@@ -55,7 +55,7 @@ async function updateProvisionSettings(req, res) {
     const actif =
       typeof req.body?.actif === "boolean" ? req.body.actif : null;
 
-    const result = await db.query(
+    let result = await db.query(
       `
       UPDATE pf_businesses
       SET
@@ -68,10 +68,34 @@ async function updateProvisionSettings(req, res) {
     );
 
     if (!result.rows[0]) {
-      return res.status(404).json({
-        success: false,
-        message: "Business introuvable."
-      });
+      const nom = String(req.body?.nom || "").trim().slice(0, 120);
+
+      if (!nom) {
+        return res.status(404).json({
+          success: false,
+          message: "Business introuvable."
+        });
+      }
+
+      result = await db.query(
+        `
+        INSERT INTO pf_businesses
+          (nom, montant_provision, network_id, genere_lien_pf, actif, slug)
+        VALUES (
+          $2,
+          $3,
+          (SELECT id FROM pf_networks ORDER BY id LIMIT 1),
+          COALESCE(
+            (SELECT generates_link FROM opportunities WHERE slug = $1 LIMIT 1),
+            false
+          ),
+          COALESCE($4, true),
+          $1
+        )
+        RETURNING slug, nom, montant_provision, actif
+        `,
+        [slug, nom, montant, actif]
+      );
     }
 
     return res.status(200).json({
