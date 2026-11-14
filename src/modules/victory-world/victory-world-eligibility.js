@@ -65,3 +65,4 @@ module.exports = {
   checkVictoryAutomaticEligibility,
   assertVictoryAutomaticEligible
 };
+ 
