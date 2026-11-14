@@ -1,4 +1,11 @@
+// Victory Automatic n'existe plus : mettre true pour réactiver l'ancien verrou.
+const VICTORY_AUTOMATIC_REQUIRED = false;
+
 function checkVictoryAutomaticEligibility(user, now = new Date()) {
+  if (!VICTORY_AUTOMATIC_REQUIRED) {
+    return { eligible: true, reason: null };
+  }
+
   const linkActive =
     user &&
     (
@@ -65,4 +72,3 @@ module.exports = {
   checkVictoryAutomaticEligibility,
   assertVictoryAutomaticEligible
 };
- 
