@@ -754,4 +754,4 @@ module.exports = {
   autoTrigger,
   validateVictoryLinkForUser,
   resolvePaymentTargetAddress
-};
+}; 
