@@ -1,4 +1,4 @@
-const crypto = require("crypto");
+ const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const authRepository = require("./auth.repository");
 const db = require("../../config/db");
@@ -12,6 +12,7 @@ const { hashOtp } = require("../../utils/otp");
 const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 
 const ROOT_INVITATION_CODE = "ABCD1000";
+const PRELAUNCH_INVITE_REQUIRED = false;
 
 function generateOtp() {
   return crypto.randomInt(100000, 1000000).toString();
@@ -122,23 +123,25 @@ async function register(payload) {
     let prelaunchInviteHash = null;
 
     if (runtimeState.phase === "LEADER_LAUNCH") {
-      if (!prelaunchInviteToken) {
-        throw new Error("Une invitation de prélancement est requise.");
-      }
+      if (PRELAUNCH_INVITE_REQUIRED) {
+        if (!prelaunchInviteToken) {
+          throw new Error("Une invitation de prélancement est requise.");
+        }
 
-      prelaunchInviteHash = crypto
-        .createHash("sha256")
-        .update(prelaunchInviteToken)
-        .digest("hex");
+        prelaunchInviteHash = crypto
+          .createHash("sha256")
+          .update(prelaunchInviteToken)
+          .digest("hex");
 
-      const availableInvite =
-        await authRepository.findAvailablePrelaunchInvite(
-          prelaunchInviteHash,
-          { client }
-        );
+        const availableInvite =
+          await authRepository.findAvailablePrelaunchInvite(
+            prelaunchInviteHash,
+            { client }
+          );
 
-      if (!availableInvite) {
-        throw new Error("Invitation invalide ou déjà utilisée.");
+        if (!availableInvite) {
+          throw new Error("Invitation invalide ou déjà utilisée.");
+        }
       }
 
       sponsor = await v106Runtime.resolveRootUser({ client });
