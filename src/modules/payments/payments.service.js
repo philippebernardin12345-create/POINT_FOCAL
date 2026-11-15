@@ -12,6 +12,7 @@ const {
 const MIN_USDT_AMOUNT = 2.03;
 const USDT_DECIMALS = 18;
 const REQUIRED_CONFIRMATIONS = 12;
+const DEFAULT_BUSINESS_SLUG = "victory-world-automatic";
 
 function normalizeAddress(address) {
   return String(address || "")
@@ -66,67 +67,71 @@ function validateVictoryLink(victoryLink) {
   let parsedVictoryUrl;
 
   try {
-    parsedVictoryUrl = new URL(
-      String(victoryLink || "").trim()
-    );
+    parsedVictoryUrl = new URL(String(victoryLink || "").trim());
   } catch {
-    throw new Error(
-      "Format du lien Victory Automatic invalide."
-    );
+    throw new Error("Format du lien Victory invalide.");
   }
 
-  const victoryHost = parsedVictoryUrl.hostname.toLowerCase();
+  if (parsedVictoryUrl.protocol !== "https:") {
+    throw new Error("Le lien Victory doit commencer par https://.");
+  }
+
+  const victoryHost = parsedVictoryUrl.hostname
+    .toLowerCase()
+    .replace(/^www\./, "");
+
+  const pathParts = parsedVictoryUrl.pathname
+    .split("/")
+    .filter(Boolean);
+
+  let rawIdentifier;
+  let pathPrefix;
+
+  if (victoryHost === "victoryworld.club") {
+    if (pathParts.length !== 1) {
+      throw new Error(
+        "Le lien Victory World doit respecter le format https://victoryworld.club/identifiant."
+      );
+    }
+    rawIdentifier = pathParts[0];
+    pathPrefix = "";
+  } else if (
+    ["victoryautomatic.com", "automaticvictory.com"].includes(victoryHost)
+  ) {
+    if (
+      pathParts.length !== 3 ||
+      pathParts[0] !== "user" ||
+      pathParts[1] !== "register"
+    ) {
+      throw new Error(
+        "Le lien Victory Automatic doit respecter le format https://victoryautomatic.com/user/register/identifiant."
+      );
+    }
+    rawIdentifier = pathParts[2];
+    pathPrefix = "/user/register";
+  } else {
+    throw new Error("Le lien Victory utilise un domaine invalide.");
+  }
+
+  let victoryIdentifier;
+  try {
+    victoryIdentifier = decodeURIComponent(rawIdentifier).trim();
+  } catch {
+    throw new Error("Identifiant Victory invalide.");
+  }
 
   if (
-    parsedVictoryUrl.protocol !== "https:" ||
-    !["victoryautomatic.com", "automaticvictory.com"].includes(victoryHost)
+    !victoryIdentifier ||
+    !/^[a-zA-Z0-9._-]+$/.test(victoryIdentifier)
   ) {
-    throw new Error("Le lien Victory Automatic utilise un domaine invalide.");
-  }
-
-  const pathParts =
-    parsedVictoryUrl.pathname
-      .split("/")
-      .filter(Boolean);
-
-  if (
-    pathParts.length !== 3 ||
-    pathParts[0] !== "user" ||
-    pathParts[1] !== "register"
-  ) {
-    throw new Error(
-      "Le lien Victory Automatic doit respecter le format https://victoryautomatic.com/user/register/identifiant."
-    );
-  }
-
-  const victoryIdentifier =
-    decodeURIComponent(pathParts[2]).trim();
-
-  if (!victoryIdentifier) {
-    throw new Error(
-      "Identifiant Victory Automatic introuvable."
-    );
-  }
-
-  /*
-    Refus des caractères dangereux ou inhabituels.
-    L’identifiant accepte lettres, chiffres,
-    tirets, points et underscores.
-  */
-  if (
-    !/^[a-zA-Z0-9._-]+$/.test(
-      victoryIdentifier
-    )
-  ) {
-    throw new Error(
-      "Identifiant Victory Automatic invalide."
-    );
+    throw new Error("Identifiant Victory invalide.");
   }
 
   return {
     victoryIdentifier,
+    victoryHost,
     normalizedVictoryLink:
-      `${parsedVictoryUrl.protocol}//${victoryHost}/user/register/${encodeURIComponent(victoryIdentifier)}`
+      `https://${victoryHost}${pathPrefix}/${encodeURIComponent(victoryIdentifier)}`
   };
 }
 
@@ -322,9 +327,29 @@ async function verifyUsdtPayment(
   };
 }
 
-async function verifyVictoryAccountExists(victoryIdentifier) {
-  const verificationUrl =
-    `https://victoryautomatic.com/user/register/${encodeURIComponent(victoryIdentifier)}`;
+async function verifyVictoryAccountExists(
+  victoryIdentifier,
+  normalizedVictoryLink
+) {
+  const isWorld =
+    new URL(normalizedVictoryLink).hostname.toLowerCase() ===
+    "victoryworld.club";
+
+  const verificationUrl = isWorld
+    ? normalizedVictoryLink
+    : `https://victoryautomatic.com/user/register/${encodeURIComponent(victoryIdentifier)}`;
+
+  const expectedHost = isWorld
+    ? "victoryworld.club"
+    : "victoryautomatic.com";
+
+  const unavailable = () => {
+    const error = new Error(
+      "La vérification du lien Victory est temporairement indisponible. Réessayez."
+    );
+    error.statusCode = 503;
+    return error;
+  };
 
   let response;
   try {
@@ -338,11 +363,7 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
       signal: AbortSignal.timeout(8000)
     });
   } catch {
-    const error = new Error(
-      "La vérification du lien Victory Automatic est temporairement indisponible. Réessayez."
-    );
-    error.statusCode = 503;
-    throw error;
+    throw unavailable();
   }
 
   let finalUrl;
@@ -355,13 +376,14 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
   if (
     !response.ok ||
     !finalUrl ||
-    !["victoryautomatic.com", "www.victoryautomatic.com"].includes(finalUrl.hostname.toLowerCase())
+    finalUrl.hostname.toLowerCase().replace(/^www\./, "") !== expectedHost
   ) {
-    const error = new Error(
-      "La vérification du lien Victory Automatic est temporairement indisponible. Réessayez."
-    );
-    error.statusCode = 503;
-    throw error;
+    throw unavailable();
+  }
+
+  // Victory World : la lecture du parrain dans la page reste à confirmer.
+  if (isWorld) {
+    return { sponsorIdentifier: victoryIdentifier };
   }
 
   const html = await response.text();
@@ -379,7 +401,7 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
     snapshot = JSON.parse(decodedSnapshot);
   } catch {
     throw new Error(
-      "Impossible d’identifier le parrain depuis ce lien Victory Automatic. Vérifiez le lien personnel saisi."
+      "Impossible d’identifier le parrain depuis ce lien Victory. Vérifiez le lien personnel saisi."
     );
   }
 
@@ -389,7 +411,7 @@ async function verifyVictoryAccountExists(victoryIdentifier) {
 
   if (!/^[a-zA-Z0-9._-]+$/.test(sponsorIdentifier)) {
     throw new Error(
-      "Impossible d’identifier le parrain depuis ce lien Victory Automatic. Vérifiez le lien personnel saisi."
+      "Impossible d’identifier le parrain depuis ce lien Victory. Vérifiez le lien personnel saisi."
     );
   }
 
@@ -444,7 +466,7 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
   }
 
   const { sponsorIdentifier: linkOwnerIdentifier } =
-    await verifyVictoryAccountExists(victoryIdentifier);
+    await verifyVictoryAccountExists(victoryIdentifier, normalizedVictoryLink);
 
   if (
     linkOwnerIdentifier.toLowerCase() !==
@@ -589,7 +611,9 @@ async function autoTrigger(
   }
 
     const business =
-      await repository.findBusinessBySlug("victory-automatic");
+      await repository.findBusinessBySlug(
+        String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
+      );
 
     if (!business || !business.actif) {
       throw new Error(
@@ -615,7 +639,9 @@ async function autoTrigger(
       );
 
     const victoryAutomatic =
-      await opportunityService.getOpportunityBySlug("victory-automatic");
+      await opportunityService.getOpportunityBySlug(
+        String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
+      );
 
     if (!victoryAutomatic || !victoryAutomatic.id) {
       throw new Error(
@@ -754,4 +780,4 @@ module.exports = {
   autoTrigger,
   validateVictoryLinkForUser,
   resolvePaymentTargetAddress
-}; 
+};
