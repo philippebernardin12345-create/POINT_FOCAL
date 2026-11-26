@@ -71,4 +71,4 @@ function assertVictoryAutomaticEligible(user, now = new Date()) {
 module.exports = {
   checkVictoryAutomaticEligibility,
   assertVictoryAutomaticEligible
-};
+}; 
