@@ -247,19 +247,38 @@ async function update(id, data) {
 }
 
 /**
- * Supprime une opportunité
+ * Supprime une opportunité.
+ *
+ * Si l'opportunité est référencée par au moins un paiement, elle est
+ * désactivée (status = 'INACTIVE') au lieu d'être supprimée, afin de
+ * préserver l'historique. Dans tous les cas, le business PF associé
+ * (pf_businesses.slug) est marqué inactif.
  */
 async function remove(id) {
-  const result = await query(
-    `
-    DELETE FROM opportunities
-    WHERE id = $1
-    RETURNING id
-    `,
+  const used = await query(
+    `SELECT 1 FROM payments WHERE opportunity_id = $1 LIMIT 1`,
     [id]
   );
 
-  return result.rows[0] || null;
+  let result;
+  if (used.rows[0]) {
+    result = await query(
+      `UPDATE opportunities SET status = 'INACTIVE', updated_at = NOW()
+       WHERE id = $1 RETURNING id, slug`,
+      [id]
+    );
+  } else {
+    result = await query(
+      `DELETE FROM opportunities WHERE id = $1 RETURNING id, slug`,
+      [id]
+    );
+  }
+
+  const row = result.rows[0] || null;
+  if (row) {
+    await query(`UPDATE pf_businesses SET actif = false WHERE slug = $1`, [row.slug]);
+  }
+  return row;
 }
 
 module.exports = {
@@ -271,5 +290,4 @@ module.exports = {
   create,
   update,
   remove
-}; 
-
+};
