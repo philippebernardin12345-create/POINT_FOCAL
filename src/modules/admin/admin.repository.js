@@ -31,6 +31,7 @@ async function getDashboardStats() {
     `
     SELECT COUNT(*)::int AS total
     FROM opportunities
+    WHERE UPPER(COALESCE(status, '')) = 'ACTIVE'
     `
   );
 
