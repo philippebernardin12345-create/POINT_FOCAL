@@ -729,11 +729,8 @@ async function autoTrigger(
       "Ce hash de transaction a déjà été utilisé."
     );
   }
-
-    const business =
-      await repository.findBusinessBySlug(
-        String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
-      );
+const business = businessEarly;
+   
 
     if (!business || !business.actif) {
       throw new Error(
