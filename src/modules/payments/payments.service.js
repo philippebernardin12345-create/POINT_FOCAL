@@ -747,7 +747,7 @@ const business = businessEarly;
       );
     }
 
-    const payment =
+    🖐️🖐️const payment =
       await verifyUsdtPayment(
         normalizedTxHash,
         normalizedTargetAddress,
