@@ -327,6 +327,112 @@ async function verifyUsdtPayment(
   };
 }
 
+async function verifyContractPayment(
+  txHash,
+  business,
+  victoryAssignedAt,
+  amountRequired
+) {
+  const contractAddress = normalizeAddress(business.adresse_contrat);
+  const minConfirmations =
+    Number(business.confirmations_min) || REQUIRED_CONFIRMATIONS;
+
+  const receipt = await web3.eth.getTransactionReceipt(txHash);
+
+  if (!receipt) {
+    throw new Error("Transaction introuvable sur la blockchain.");
+  }
+
+  if (!receipt.status) {
+    throw new Error("Transaction échouée ou non confirmée.");
+  }
+
+  if (normalizeAddress(receipt.to) !== contractAddress) {
+    throw new Error(
+      "Cette transaction n’est pas adressée au smart contract du business."
+    );
+  }
+
+  const latestBlockNumber = await web3.eth.getBlockNumber();
+  const confirmations =
+    Number(latestBlockNumber) - Number(receipt.blockNumber) + 1;
+
+  if (confirmations < minConfirmations) {
+    throw new Error(
+      `Transaction trop récente. ${confirmations}/${minConfirmations} confirmations.`
+    );
+  }
+
+  const assignedMs = new Date(victoryAssignedAt).getTime();
+  if (!assignedMs || Number.isNaN(assignedMs)) {
+    throw new Error("Date d’attribution du lien invalide.");
+  }
+
+  const transactionTimestamp =
+    await getTransactionTimestamp(receipt.blockNumber);
+
+  if (transactionTimestamp < Math.floor(assignedMs / 1000)) {
+    throw new Error(
+      "Transaction trop ancienne. Le paiement doit être effectué après l’attribution du lien."
+    );
+  }
+
+  if (business.evenement_attendu) {
+    const expectedTopic = String(business.evenement_attendu)
+      .trim()
+      .toLowerCase();
+
+    const eventFound = receipt.logs.some(
+      (log) =>
+        normalizeAddress(log.address) === contractAddress &&
+        log.topics &&
+        log.topics[0] &&
+        String(log.topics[0]).toLowerCase() === expectedTopic
+    );
+
+    if (!eventFound) {
+      throw new Error(
+        "L’événement attendu du smart contract est absent de cette transaction."
+      );
+    }
+  }
+
+  const sender = normalizeAddress(receipt.from);
+  let totalAmount = 0;
+
+  for (const log of receipt.logs) {
+    if (!log.topics || log.topics.length < 3) continue;
+
+    const isUsdt =
+      normalizeAddress(log.address) === normalizeAddress(USDT_CONTRACT);
+    const isTransfer =
+      String(log.topics[0]).toLowerCase() ===
+      String(ERC20_TRANSFER_TOPIC).toLowerCase();
+
+    if (!isUsdt || !isTransfer) continue;
+
+    const decoded = decodeTransferLog(log);
+    if (decoded.from === sender && decoded.to === contractAddress) {
+      totalAmount += decoded.amount;
+    }
+  }
+
+  if (totalAmount < amountRequired) {
+    throw new Error(
+      `Montant insuffisant. Minimum requis : ${amountRequired} USDT.`
+    );
+  }
+
+  return {
+    from: sender,
+    to: contractAddress,
+    amount: totalAmount,
+    confirmations,
+    blockNumber: Number(receipt.blockNumber),
+    transactionTimestamp
+  };
+}
+
 async function verifyVictoryAccountExists(
   victoryIdentifier,
   normalizedVictoryLink
@@ -547,8 +653,22 @@ async function autoTrigger(
     normalizedVictoryLink
   } = validateVictoryLink(victoryLink);
 
-  const normalizedTargetAddress =
-    resolvePaymentTargetAddress(adresseCible);
+  const businessEarly =
+    await repository.findBusinessBySlug(
+      String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
+    );
+
+  const isContract =
+    Boolean(businessEarly) &&
+    businessEarly.type_verification === "smart_contract";
+
+  if (isContract && !businessEarly.adresse_contrat) {
+    throw new Error("Ce business n’est pas encore configuré.");
+  }
+
+  const normalizedTargetAddress = isContract
+    ? validateTargetAddress(businessEarly.adresse_contrat)
+    : resolvePaymentTargetAddress(adresseCible);
 
   const normalizedTxHash =
     validateTransactionHash(
