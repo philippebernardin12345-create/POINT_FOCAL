@@ -747,13 +747,19 @@ const business = businessEarly;
       );
     }
 
-    🖐️🖐️const payment =
-      await verifyUsdtPayment(
-        normalizedTxHash,
-        normalizedTargetAddress,
-        user.victory_assigned_at,
-        amountRequired
-      );
+    const payment = isContract
+      ? await verifyContractPayment(
+          normalizedTxHash,
+          business,
+          user.victory_assigned_at,
+          amountRequired
+        )
+      : await verifyUsdtPayment(
+          normalizedTxHash,
+          normalizedTargetAddress,
+          user.victory_assigned_at,
+          amountRequired
+        );
 
     const victoryAutomatic =
       await opportunityService.getOpportunityBySlug(
