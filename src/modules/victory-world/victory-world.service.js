@@ -9,6 +9,19 @@ const {
   getNextOpportunity
 } = require("../../core/opportunity.engine");
 const { resolveRegisteredSponsor } = require("../../core/registered-sponsor.service");
+const paymentsRepository = require("../payments/payments.repository");
+
+async function assertBusinessActive() {
+  const business = await paymentsRepository.findBusinessBySlug(
+    "victory-world-automatic"
+  );
+
+  if (!business || !business.actif) {
+    throw new Error(
+      "Aucune opportunité n’est disponible pour le moment."
+    );
+  }
+}
 
 async function getNextOpportunityForUser(userId) {
   const completedOpportunity = getOpportunityBySlug("victory-world");
@@ -244,6 +257,10 @@ async function assignSponsor(userId) {
     );
   }
 
+  if (user.victory_world_status !== "validated") {
+    await assertBusinessActive();
+  }
+
   assertVictoryAutomaticEligible(user);
 
   const assignment =
@@ -291,6 +308,8 @@ async function saveLink(
       "Victory World est déjà validé pour ce compte."
     );
   }
+
+  await assertBusinessActive();
 
   const {
     normalizedLink
