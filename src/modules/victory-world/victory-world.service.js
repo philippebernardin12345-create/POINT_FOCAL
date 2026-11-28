@@ -23,6 +23,27 @@ async function assertBusinessActive() {
   }
 }
 
+/*
+ * Variante non bloquante de assertBusinessActive :
+ * renvoie true/false au lieu de throw, pour être utilisée
+ * dans getStatus (lecture seule, ne doit jamais casser la page).
+ *
+ * En cas d'erreur de lecture (table momentanément inaccessible),
+ * on considère le business actif afin de ne pas basculer toute
+ * la page en "Aucune opportunité" à cause d'une erreur transitoire.
+ */
+async function isBusinessActive() {
+  try {
+    const business = await paymentsRepository.findBusinessBySlug(
+      "victory-world-automatic"
+    );
+
+    return Boolean(business && business.actif);
+  } catch (error) {
+    return true;
+  }
+}
+
 async function getNextOpportunityForUser(userId) {
   const completedOpportunity = getOpportunityBySlug("victory-world");
   if (!completedOpportunity) return null;
@@ -374,8 +395,8 @@ async function saveLink(
     );
   }
 
-    const nextOpportunity =
-      await getNextOpportunityForUser(userId);
+  const nextOpportunity =
+    await getNextOpportunityForUser(userId);
 
   return {
     success: true,
@@ -398,10 +419,10 @@ async function saveLink(
     startedAt:
       saved.victory_world_started_at,
 
-      nextOpportunityUnlocked:
-        Boolean(nextOpportunity),
+    nextOpportunityUnlocked:
+      Boolean(nextOpportunity),
 
-      nextOpportunity
+    nextOpportunity
   };
 }
 
@@ -426,6 +447,10 @@ async function getStatus(userId) {
   const victoryAutomaticEligibility =
     checkVictoryAutomaticEligibility(user);
 
+  // Lecture non bloquante : si le business est fermé, la page
+  // doit pouvoir se masquer sans lever d'erreur.
+  const businessActive = await isBusinessActive();
+
   const assignedLink =
     user.victory_world_assigned_link;
 
@@ -443,13 +468,16 @@ async function getStatus(userId) {
     }
   }
 
-    const nextOpportunity =
-      user.victory_world_status === "validated"
-        ? await getNextOpportunityForUser(userId)
-        : null;
+  const nextOpportunity =
+    user.victory_world_status === "validated"
+      ? await getNextOpportunityForUser(userId)
+      : null;
 
   return {
     success: true,
+
+    businessActive,
+
     victoryAutomaticEligible: victoryAutomaticEligibility.eligible,
     eligibilityMessage: victoryAutomaticEligibility.reason,
 
@@ -475,10 +503,10 @@ async function getStatus(userId) {
     startedAt:
       user.victory_world_started_at,
 
-      nextOpportunityUnlocked:
-        Boolean(nextOpportunity),
+    nextOpportunityUnlocked:
+      Boolean(nextOpportunity),
 
-      nextOpportunity
+    nextOpportunity
   };
 }
 
