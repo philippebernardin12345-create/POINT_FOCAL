@@ -92,4 +92,4 @@ module.exports = {
   startVideo,
   updateProgress,
   returnFromVideo
-};
+}; 
