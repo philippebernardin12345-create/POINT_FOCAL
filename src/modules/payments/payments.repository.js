@@ -226,4 +226,4 @@ module.exports = {
   saveVictoryPersonalLink,
   markUserVictoryExpired,
   activatePointFocalLink
-};
+}; 
