@@ -124,7 +124,7 @@ async function requireCompletedVideo(user) {
   }
 }
 
-async function assignVictoryLink(userId, options = {}) {
+🖐️async function assignVictoryLink(userId, options = {}) {
   if (!userId) {
     throw new Error(
       "Utilisateur non authentifié."
