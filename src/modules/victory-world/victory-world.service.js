@@ -11,34 +11,27 @@ const {
 const { resolveRegisteredSponsor } = require("../../core/registered-sponsor.service");
 const paymentsRepository = require("../payments/payments.repository");
 
-async function assertBusinessActive() {
-  const business = await paymentsRepository.findBusinessBySlug(
-    "victory-world-automatic"
-  );
+const ENTRY_BUSINESS_SLUGS = ["xglobal-matrix"];
 
-  if (!business || !business.actif) {
+async function hasActiveBusiness() {
+  for (const slug of ENTRY_BUSINESS_SLUGS) {
+    const business = await paymentsRepository.findBusinessBySlug(slug);
+    if (business && business.actif) return true;
+  }
+  return false;
+}
+
+async function assertBusinessActive() {
+  if (!(await hasActiveBusiness())) {
     throw new Error(
       "Aucune opportunité n’est disponible pour le moment."
     );
   }
 }
 
-/*
- * Variante non bloquante de assertBusinessActive :
- * renvoie true/false au lieu de throw, pour être utilisée
- * dans getStatus (lecture seule, ne doit jamais casser la page).
- *
- * En cas d'erreur de lecture (table momentanément inaccessible),
- * on considère le business actif afin de ne pas basculer toute
- * la page en "Aucune opportunité" à cause d'une erreur transitoire.
- */
 async function isBusinessActive() {
   try {
-    const business = await paymentsRepository.findBusinessBySlug(
-      "victory-world-automatic"
-    );
-
-    return Boolean(business && business.actif);
+    return await hasActiveBusiness();
   } catch (error) {
     return true;
   }
