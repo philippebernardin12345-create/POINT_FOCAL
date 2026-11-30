@@ -30,6 +30,22 @@ function extractVictoryIdentifier(victoryLink) {
   }
 
   if (
+    parsedUrl.protocol === "https:" &&
+    parsedUrl.hostname.toLowerCase().replace(/^www\./, "") ===
+      "xglobalmatrix.com"
+  ) {
+    const referral = String(
+      parsedUrl.searchParams.get("referral") || ""
+    ).trim();
+
+    if (!/^[a-zA-Z0-9._-]+$/.test(referral)) {
+      throw new Error("Identifiant XGLOBAL MATRIX invalide.");
+    }
+
+    return referral;
+  }
+
+  if (
     parsedUrl.protocol !== "https:" ||
     parsedUrl.hostname.toLowerCase() !==
       "victoryautomatic.com"
@@ -123,6 +139,7 @@ async function requireCompletedVideo(user) {
     );
   }
 }
+
 function isXglobalLink(link) {
   try {
     const u = new URL(normalizeVictoryLink(link));
@@ -135,6 +152,7 @@ function isXglobalLink(link) {
     return false;
   }
 }
+
 async function assignVictoryLink(userId, options = {}) {
   if (!userId) {
     throw new Error(
@@ -174,7 +192,8 @@ async function assignVictoryLink(userId, options = {}) {
   */
   if (
     userWithSponsor.sponsor_user_id &&
-    userWithSponsor.sponsor_victory_link
+    userWithSponsor.sponsor_victory_link &&
+    isXglobalLink(userWithSponsor.sponsor_victory_link)
   ) {
     assignedVictoryLink =
       userWithSponsor.sponsor_victory_link;
@@ -195,7 +214,8 @@ async function assignVictoryLink(userId, options = {}) {
 
     if (
       rootUser &&
-      rootUser.victory_personal_link
+      rootUser.victory_personal_link &&
+      isXglobalLink(rootUser.victory_personal_link)
     ) {
       assignedVictoryLink =
         rootUser.victory_personal_link;
