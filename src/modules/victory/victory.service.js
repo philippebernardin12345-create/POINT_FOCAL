@@ -123,8 +123,19 @@ async function requireCompletedVideo(user) {
     );
   }
 }
-
-🖐️async function assignVictoryLink(userId, options = {}) {
+function isXglobalLink(link) {
+  try {
+    const u = new URL(normalizeVictoryLink(link));
+    return (
+      u.protocol === "https:" &&
+      u.hostname.toLowerCase().replace(/^www\./, "") ===
+        "xglobalmatrix.com"
+    );
+  } catch {
+    return false;
+  }
+}
+async function assignVictoryLink(userId, options = {}) {
   if (!userId) {
     throw new Error(
       "Utilisateur non authentifié."
