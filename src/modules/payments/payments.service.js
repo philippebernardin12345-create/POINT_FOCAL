@@ -12,7 +12,7 @@ const {
 const MIN_USDT_AMOUNT = 2.03;
 const USDT_DECIMALS = 18;
 const REQUIRED_CONFIRMATIONS = 12;
-const DEFAULT_BUSINESS_SLUG = "victory-world-automatic";
+const DEFAULT_BUSINESS_SLUG = "xglobal-matrix";
 
 function normalizeAddress(address) {
   return String(address || "")
@@ -80,7 +80,6 @@ function validateVictoryLink(victoryLink) {
     .toLowerCase()
     .replace(/^www\./, "");
 
-  // --- MODIFICATION A : Prise en charge de XGLOBAL MATRIX ---
   if (victoryHost === "xglobalmatrix.com") {
     if (parsedVictoryUrl.pathname !== "/public/register.php") {
       throw new Error(
@@ -419,7 +418,6 @@ async function verifyContractPayment(
     }
   }
 
-  // --- CORRECTION 2 : Lecture du montant et de l'utilisateur depuis l'événement ---
   const sender = normalizeAddress(receipt.from);
 
   const expectedTopic = String(business.evenement_attendu || "")
@@ -477,7 +475,6 @@ async function verifyVictoryAccountExists(
     .toLowerCase()
     .replace(/^www\./, "");
 
-  // --- MODIFICATION B : Ignorer la vérification distante pour XGLOBAL MATRIX ---
   if (host === "xglobalmatrix.com") {
     return { sponsorIdentifier: victoryIdentifier };
   }
