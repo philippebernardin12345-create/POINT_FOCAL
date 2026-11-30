@@ -103,4 +103,4 @@ module.exports = {
   assignVictoryLink,
   reactivateVictory,
   saveVictoryPersonalLink
-};
+}; 
