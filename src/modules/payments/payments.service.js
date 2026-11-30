@@ -69,23 +69,47 @@ function validateVictoryLink(victoryLink) {
   try {
     parsedVictoryUrl = new URL(String(victoryLink || "").trim());
   } catch {
-    throw new Error("Format du lien Victory invalide.");
+    throw new Error("Format du lien d’opportunité invalide.");
   }
 
   if (parsedVictoryUrl.protocol !== "https:") {
-    throw new Error("Le lien Victory doit commencer par https://.");
+    throw new Error("Le lien d’opportunité doit commencer par https://.");
   }
 
   const victoryHost = parsedVictoryUrl.hostname
     .toLowerCase()
     .replace(/^www\./, "");
 
-  const pathParts = parsedVictoryUrl.pathname
-    .split("/")
-    .filter(Boolean);
+  // --- MODIFICATION A : Prise en charge de XGLOBAL MATRIX ---
+  if (victoryHost === "xglobalmatrix.com") {
+    if (parsedVictoryUrl.pathname !== "/public/register.php") {
+      throw new Error(
+        "Le lien XGLOBAL MATRIX doit respecter le format https://xglobalmatrix.com/public/register.php?referral=identifiant."
+      );
+    }
+
+    const referral = String(
+      parsedVictoryUrl.searchParams.get("referral") || ""
+    ).trim();
+
+    if (!/^[a-zA-Z0-9._-]+$/.test(referral)) {
+      throw new Error("Identifiant XGLOBAL MATRIX invalide.");
+    }
+
+    return {
+      victoryIdentifier: referral,
+      victoryHost,
+      normalizedVictoryLink:
+        `https://xglobalmatrix.com/public/register.php?referral=${encodeURIComponent(referral)}`
+    };
+  }
 
   let rawIdentifier;
   let pathPrefix;
+
+  const pathParts = parsedVictoryUrl.pathname
+    .split("/")
+    .filter(Boolean);
 
   if (victoryHost === "victoryworld.club") {
     if (pathParts.length !== 1) {
@@ -110,21 +134,21 @@ function validateVictoryLink(victoryLink) {
     rawIdentifier = pathParts[2];
     pathPrefix = "/user/register";
   } else {
-    throw new Error("Le lien Victory utilise un domaine invalide.");
+    throw new Error("Le lien fourni utilise un domaine invalide.");
   }
 
   let victoryIdentifier;
   try {
     victoryIdentifier = decodeURIComponent(rawIdentifier).trim();
   } catch {
-    throw new Error("Identifiant Victory invalide.");
+    throw new Error("Identifiant invalide.");
   }
 
   if (
     !victoryIdentifier ||
     !/^[a-zA-Z0-9._-]+$/.test(victoryIdentifier)
   ) {
-    throw new Error("Identifiant Victory invalide.");
+    throw new Error("Identifiant invalide.");
   }
 
   return {
@@ -158,8 +182,6 @@ function validateTargetAddress(adresseCible) {
 }
 
 function resolvePaymentTargetAddress(submittedAddress) {
-  // Victory Automatic peut fournir une adresse de réception propre à chaque
-  // compte. La transaction sera vérifiée contre cette adresse et le hash.
   return validateTargetAddress(submittedAddress);
 }
 
@@ -239,7 +261,7 @@ async function verifyUsdtPayment(
     )
   ) {
     throw new Error(
-      "Date d’attribution du lien Victory invalide."
+      "Date d’attribution du lien invalide."
     );
   }
 
@@ -258,7 +280,7 @@ async function verifyUsdtPayment(
     victoryAssignedAtSeconds
   ) {
     throw new Error(
-      "Transaction trop ancienne. Le don doit être effectué après l’attribution du lien Victory Automatic."
+      "Transaction trop ancienne. Le paiement/don doit être effectué après l’attribution du lien."
     );
   }
 
@@ -397,25 +419,39 @@ async function verifyContractPayment(
     }
   }
 
+  // --- CORRECTION 2 : Lecture du montant et de l'utilisateur depuis l'événement ---
   const sender = normalizeAddress(receipt.from);
-  let totalAmount = 0;
 
-  for (const log of receipt.logs) {
-    if (!log.topics || log.topics.length < 3) continue;
+  const expectedTopic = String(business.evenement_attendu || "")
+    .trim()
+    .toLowerCase();
 
-    const isUsdt =
-      normalizeAddress(log.address) === normalizeAddress(USDT_CONTRACT);
-    const isTransfer =
-      String(log.topics[0]).toLowerCase() ===
-      String(ERC20_TRANSFER_TOPIC).toLowerCase();
+  const paymentLog = receipt.logs.find(
+    (log) =>
+      normalizeAddress(log.address) === contractAddress &&
+      log.topics &&
+      log.topics.length >= 3 &&
+      String(log.topics[0]).toLowerCase() === expectedTopic
+  );
 
-    if (!isUsdt || !isTransfer) continue;
-
-    const decoded = decodeTransferLog(log);
-    if (decoded.from === sender && decoded.to === contractAddress) {
-      totalAmount += decoded.amount;
-    }
+  if (!paymentLog) {
+    throw new Error(
+      "L’événement de paiement du smart contract est absent de cette transaction."
+    );
   }
+
+  const eventUser = normalizeAddress(
+    "0x" + String(paymentLog.topics[2]).slice(26)
+  );
+
+  if (eventUser !== sender) {
+    throw new Error(
+      "Ce paiement n’a pas été effectué par l’expéditeur de la transaction."
+    );
+  }
+
+  const totalAmount =
+    Number(BigInt(paymentLog.data)) / Math.pow(10, USDT_DECIMALS);
 
   if (totalAmount < amountRequired) {
     throw new Error(
@@ -437,9 +473,16 @@ async function verifyVictoryAccountExists(
   victoryIdentifier,
   normalizedVictoryLink
 ) {
-  const isWorld =
-    new URL(normalizedVictoryLink).hostname.toLowerCase() ===
-    "victoryworld.club";
+  const host = new URL(normalizedVictoryLink).hostname
+    .toLowerCase()
+    .replace(/^www\./, "");
+
+  // --- MODIFICATION B : Ignorer la vérification distante pour XGLOBAL MATRIX ---
+  if (host === "xglobalmatrix.com") {
+    return { sponsorIdentifier: victoryIdentifier };
+  }
+
+  const isWorld = host === "victoryworld.club";
 
   const verificationUrl = isWorld
     ? normalizedVictoryLink
@@ -451,7 +494,7 @@ async function verifyVictoryAccountExists(
 
   const unavailable = () => {
     const error = new Error(
-      "La vérification du lien Victory est temporairement indisponible. Réessayez."
+      "La vérification du lien d’opportunité est temporairement indisponible. Réessayez."
     );
     error.statusCode = 503;
     return error;
@@ -487,7 +530,6 @@ async function verifyVictoryAccountExists(
     throw unavailable();
   }
 
-  // Victory World : la lecture du parrain dans la page reste à confirmer.
   if (isWorld) {
     return { sponsorIdentifier: victoryIdentifier };
   }
@@ -507,7 +549,7 @@ async function verifyVictoryAccountExists(
     snapshot = JSON.parse(decodedSnapshot);
   } catch {
     throw new Error(
-      "Impossible d’identifier le parrain depuis ce lien Victory. Vérifiez le lien personnel saisi."
+      "Impossible d’identifier le parrain depuis ce lien. Vérifiez le lien personnel saisi."
     );
   }
 
@@ -517,7 +559,7 @@ async function verifyVictoryAccountExists(
 
   if (!/^[a-zA-Z0-9._-]+$/.test(sponsorIdentifier)) {
     throw new Error(
-      "Impossible d’identifier le parrain depuis ce lien Victory. Vérifiez le lien personnel saisi."
+      "Impossible d’identifier le parrain depuis ce lien. Vérifiez le lien personnel saisi."
     );
   }
 
@@ -541,12 +583,12 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
 
   if (!user.victory_assigned_at) {
     throw new Error(
-      "Aucune attribution Victory Automatic trouvée pour cet utilisateur."
+      "Aucune attribution d’opportunité trouvée pour cet utilisateur."
     );
   }
 
   if (!user.victory_parent_identifier) {
-    throw new Error("Le parrain Victory attribué est introuvable.");
+    throw new Error("Le parrain attribué est introuvable.");
   }
 
   if (
@@ -567,7 +609,7 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
     String(identifierOwner.id) !== String(userId)
   ) {
     throw new Error(
-      "Ce lien Victory Automatic appartient déjà à un autre utilisateur Point Focal."
+      "Ce lien d’opportunité appartient déjà à un autre utilisateur Point Focal."
     );
   }
 
@@ -579,28 +621,23 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
     victoryIdentifier.toLowerCase()
   ) {
     throw new Error(
-      "Le lien Victory Automatic ne correspond pas à l’identifiant indiqué."
+      "Le lien fourni ne correspond pas à l’identifiant indiqué."
     );
   }
 
-  /*
-    Le champ data.sponsor de la page d'inscription publique désigne le
-    propriétaire du lien saisi, pas le parrain Point Focal attribué au membre.
-    Ce dernier est enregistré côté serveur dans victory_parent_identifier.
-  */
   const assignedSponsorIdentifier = String(
     user.victory_parent_identifier || ""
   ).trim();
 
   if (!assignedSponsorIdentifier) {
     throw new Error(
-      "Le parrain Victory attribué est introuvable."
+      "Le parrain attribué est introuvable."
     );
   }
 
   if (!/^[a-zA-Z0-9._-]+$/.test(assignedSponsorIdentifier)) {
     throw new Error(
-      "Le parrain Victory attribué est invalide."
+      "Le parrain attribué est invalide."
     );
   }
 
@@ -611,7 +648,7 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
 
   if (!victorySponsor) {
     throw new Error(
-      "Le parrain Victory attribué n’est pas enregistré dans Point Focal."
+      "Le parrain attribué n’est pas enregistré dans Point Focal."
     );
   }
 
@@ -644,7 +681,7 @@ async function autoTrigger(
 
   if (!victoryLink) {
     throw new Error(
-      "Lien Victory Automatic personnel obligatoire."
+      "Lien d’opportunité personnel obligatoire."
     );
   }
 
@@ -729,151 +766,151 @@ async function autoTrigger(
       "Ce hash de transaction a déjà été utilisé."
     );
   }
-const business = businessEarly;
-   
 
-    if (!business || !business.actif) {
+  const business = businessEarly;
+
+  if (!business || !business.actif) {
+    throw new Error(
+      "Ce business n’est pas disponible actuellement."
+    );
+  }
+
+  const amountRequired =
+    Number(business.montant_provision);
+
+  if (!amountRequired || Number.isNaN(amountRequired)) {
+    throw new Error(
+      "Le montant de la provision n’est pas configuré."
+    );
+  }
+
+  const payment = isContract
+    ? await verifyContractPayment(
+        normalizedTxHash,
+        business,
+        user.victory_assigned_at,
+        amountRequired
+      )
+    : await verifyUsdtPayment(
+        normalizedTxHash,
+        normalizedTargetAddress,
+        user.victory_assigned_at,
+        amountRequired
+      );
+
+  const victoryAutomatic =
+    await opportunityService.getOpportunityBySlug(
+      String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
+    );
+
+  if (!victoryAutomatic || !victoryAutomatic.id) {
+    throw new Error(
+      "L’opportunité ciblée est introuvable."
+    );
+  }
+
+  const activationResult = await withTransaction(async (client) => {
+    const savedPayment =
+      await repository.savePayment(
+        userId,
+        user.campaign_id,
+        victoryAutomatic.id,
+        normalizedTxHash,
+        normalizedTargetAddress,
+        payment.amount,
+        amountRequired,
+        { client }
+      );
+
+    if (!savedPayment) {
       throw new Error(
-        "Ce business n’est pas disponible actuellement."
+        "Impossible d’enregistrer le paiement."
       );
     }
 
-    const amountRequired =
-      Number(business.montant_provision);
+    const savedVictoryLink =
+      await repository.saveVictoryPersonalLink(
+        userId,
+        normalizedVictoryLink,
+        victoryIdentifier,
+        { client }
+      );
 
-    if (!amountRequired || Number.isNaN(amountRequired)) {
+    if (!savedVictoryLink) {
       throw new Error(
-        "Le montant de la provision n’est pas configuré."
+        "Impossible d’enregistrer le lien d’opportunité personnel."
       );
     }
 
-    const payment = isContract
-      ? await verifyContractPayment(
-          normalizedTxHash,
-          business,
-          user.victory_assigned_at,
-          amountRequired
-        )
-      : await verifyUsdtPayment(
-          normalizedTxHash,
-          normalizedTargetAddress,
-          user.victory_assigned_at,
-          amountRequired
-        );
-
-    const victoryAutomatic =
-      await opportunityService.getOpportunityBySlug(
-        String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
+    const membership =
+      await opportunityService.registerFollowMeLink(
+        {
+          userId,
+          opportunityId: victoryAutomatic.id,
+          referralLink: normalizedVictoryLink,
+          targetAddress: normalizedTargetAddress,
+          paymentHash: normalizedTxHash,
+          sponsorId: victorySponsor.id
+        },
+        { client }
       );
 
-    if (!victoryAutomatic || !victoryAutomatic.id) {
+    if (!membership || membership.success !== true) {
       throw new Error(
-        "L’opportunité Victory Automatic est introuvable."
+        "Impossible d’enregistrer l’adhésion à l’opportunité."
       );
     }
 
-    const activationResult = await withTransaction(async (client) => {
-      const savedPayment =
-        await repository.savePayment(
-          userId,
-          user.campaign_id,
-          victoryAutomatic.id,
-          normalizedTxHash,
-          normalizedTargetAddress,
-          payment.amount,
-          amountRequired,
-          { client }
-        );
+    const [invitationCode] =
+      await generateUniqueInvitationCodes(
+        1,
+        async (code) => {
+          const authRepository =
+            require("../auth/auth.repository");
 
-      if (!savedPayment) {
-        throw new Error(
-          "Impossible d’enregistrer le paiement."
-        );
-      }
+          const existing =
+            await authRepository.findUserByInvitationCode(
+              code,
+              { client }
+            );
 
-      const savedVictoryLink =
-        await repository.saveVictoryPersonalLink(
-          userId,
-          normalizedVictoryLink,
-          victoryIdentifier,
-          { client }
-        );
+          return Boolean(existing);
+        }
+      );
 
-      if (!savedVictoryLink) {
-        throw new Error(
-          "Impossible d’enregistrer le lien Victory Automatic personnel."
-        );
-      }
+    if (!invitationCode) {
+      throw new Error(
+        "Impossible de générer le code d’invitation unique."
+      );
+    }
 
-      const membership =
-        await opportunityService.registerFollowMeLink(
-          {
-            userId,
-            opportunityId: victoryAutomatic.id,
-            referralLink: normalizedVictoryLink,
-            targetAddress: normalizedTargetAddress,
-            paymentHash: normalizedTxHash,
-            sponsorId: victorySponsor.id
-          },
-          { client }
-        );
+    const activatedUser =
+      await repository.activatePointFocalLink(
+        userId,
+        invitationCode,
+        { client }
+      );
 
-      if (!membership || membership.success !== true) {
-        throw new Error(
-          "Impossible d’enregistrer l’adhésion Victory Automatic."
-        );
-      }
+    if (!activatedUser) {
+      throw new Error(
+        "Impossible d’activer le lien Point Focal."
+      );
+    }
 
-      const [invitationCode] =
-        await generateUniqueInvitationCodes(
-          1,
-          async (code) => {
-            const authRepository =
-              require("../auth/auth.repository");
-
-            const existing =
-              await authRepository.findUserByInvitationCode(
-                code,
-                { client }
-              );
-
-            return Boolean(existing);
-          }
-        );
-
-      if (!invitationCode) {
-        throw new Error(
-          "Impossible de générer le code d’invitation unique."
-        );
-      }
-
-      const activatedUser =
-        await repository.activatePointFocalLink(
-          userId,
-          invitationCode,
-          { client }
-        );
-
-      if (!activatedUser) {
-        throw new Error(
-          "Impossible d’activer le lien Point Focal."
-        );
-      }
-
-      return {
-        savedPayment,
-        savedVictoryLink,
-        activatedUser
-      };
-    });
-
-    const {
+    return {
+      savedPayment,
       savedVictoryLink,
       activatedUser
-    } = activationResult;
+    };
+  });
+
+  const {
+    savedVictoryLink,
+    activatedUser
+  } = activationResult;
 
   const publicLink =
-      `https://pointfocalapp.com/register.html?ref=${activatedUser.invitation_code}`;
+    `https://pointfocalapp.com/register.html?ref=${activatedUser.invitation_code}`;
 
   return {
     success: true,
@@ -885,7 +922,7 @@ const business = businessEarly;
     victoryIdentifier:
       savedVictoryLink.victory_identifier,
     invitationCode:
-        activatedUser.invitation_code,
+      activatedUser.invitation_code,
     payment: {
       amount:
         payment.amount,
