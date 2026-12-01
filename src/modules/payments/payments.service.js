@@ -212,7 +212,8 @@ async function verifyUsdtPayment(
   txHash,
   adresseCible,
   victoryAssignedAt,
-  amountRequired
+  amountRequired,
+  minConfirmations = REQUIRED_CONFIRMATIONS
 ) {
   const receipt =
     await web3.eth.getTransactionReceipt(
@@ -241,10 +242,10 @@ async function verifyUsdtPayment(
 
   if (
     confirmations <
-    REQUIRED_CONFIRMATIONS
+    minConfirmations
   ) {
     throw new Error(
-      `Transaction trop récente. ${confirmations}/${REQUIRED_CONFIRMATIONS} confirmations.`
+      `Transaction trop récente. ${confirmations}/${minConfirmations} confirmations.`
     );
   }
 
@@ -692,17 +693,25 @@ async function autoTrigger(
       String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
     );
 
-  const isContract =
-    Boolean(businessEarly) &&
-    businessEarly.type_verification === "smart_contract";
+  const verificationType =
+    (businessEarly && businessEarly.type_verification) || "adresse_hash";
+
+  const isContract = verificationType === "smart_contract";
+  const isDapp = verificationType === "dapp";
 
   if (isContract && !businessEarly.adresse_contrat) {
     throw new Error("Ce business n’est pas encore configuré.");
   }
 
+  if (isDapp && !businessEarly.adresse_fixe_optionnelle) {
+    throw new Error("Ce business n’est pas encore configuré.");
+  }
+
   const normalizedTargetAddress = isContract
     ? validateTargetAddress(businessEarly.adresse_contrat)
-    : resolvePaymentTargetAddress(adresseCible);
+    : isDapp
+      ? validateTargetAddress(businessEarly.adresse_fixe_optionnelle)
+      : resolvePaymentTargetAddress(adresseCible);
 
   const normalizedTxHash =
     validateTransactionHash(
@@ -792,7 +801,8 @@ async function autoTrigger(
         normalizedTxHash,
         normalizedTargetAddress,
         user.victory_assigned_at,
-        amountRequired
+        amountRequired,
+        Number(business.confirmations_min) || REQUIRED_CONFIRMATIONS
       );
 
   const victoryAutomatic =
