@@ -66,7 +66,8 @@ async function findBusinessBySlug(slug) {
   const result = await db.query(
     `
     SELECT id, slug, nom, montant_provision, genere_lien_pf, actif,
-           type_verification, adresse_contrat, evenement_attendu, confirmations_min
+           type_verification, adresse_contrat, evenement_attendu, confirmations_min,
+           adresse_fixe_optionnelle, format_lien
     FROM pf_businesses
     WHERE slug = $1
     LIMIT 1
@@ -226,4 +227,4 @@ module.exports = {
   saveVictoryPersonalLink,
   markUserVictoryExpired,
   activatePointFocalLink
-}; 
+};
