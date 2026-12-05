@@ -101,6 +101,25 @@ async function me(req, res) {
     return response.error(res, err.message || String(err), 401);
   }
 }
+
+async function platformIdentity(req, res) {
+  const user = req.user;
+  if (!user || !user.id) {
+    return response.error(res, "Utilisateur non authentifié.", 401);
+  }
+
+  return response.success(
+    res,
+    {
+      id: user.id,
+      sponsorId: user.sponsor_id || null,
+      status: user.status || null,
+      emailConfirmed: user.email_confirmed === true
+    },
+    "Identité de plateforme vérifiée",
+    200
+  );
+}
 async function forgotPassword(req, res) {
   try {
     const email = String(req.body.email || "")
@@ -189,6 +208,7 @@ module.exports = {
   forgotPassword,
   resetPassword,
   me,
+  platformIdentity,
   updateWhatsappVisibility,
   runtimeState
 };
