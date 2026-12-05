@@ -113,7 +113,7 @@ async function platformIdentity(req, res) {
     {
       id: user.id,
       sponsorId: user.sponsor_id || null,
-      status: user.status || null,
+      status: String(user.status || "").toLowerCase() || null,
       emailConfirmed: user.email_confirmed === true
     },
     "Identité de plateforme vérifiée",
