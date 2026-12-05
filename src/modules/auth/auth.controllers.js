@@ -108,13 +108,20 @@ async function platformIdentity(req, res) {
     return response.error(res, "Utilisateur non authentifié.", 401);
   }
 
+  const invitationCode = String(user.invitation_code || "").trim().toUpperCase();
+  const communityLink =
+    user.link_active === true && /^[A-Z]{4}[0-9]{4}$/.test(invitationCode)
+      ? `https://pointfocalapp.com/register.html?ref=${encodeURIComponent(invitationCode)}`
+      : null;
+
   return response.success(
     res,
     {
       id: user.id,
       sponsorId: user.sponsor_id || null,
       status: String(user.status || "").toLowerCase() || null,
-      emailConfirmed: user.email_confirmed === true
+      emailConfirmed: user.email_confirmed === true,
+      communityLink
     },
     "Identité de plateforme vérifiée",
     200
