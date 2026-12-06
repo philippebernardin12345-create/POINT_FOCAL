@@ -61,6 +61,7 @@ jobs:
           node --check src/middlewares/admin-auth.middleware.js
           node --check src/utils/admin-token.js
           node --check src/tests/s5-fifo1-register.test.js
+          node --check src/tests/point-focal-link-access.test.js
           node --check src/tests/admin-token.test.js
       - name: Test email confirmation routes
         run: node --test src/tests/auth-email-confirmation-routes.test.js
@@ -72,8 +73,10 @@ jobs:
         run: node --test src/tests/notifications-admin-route.test.js
       - name: Test notification controller responses
         run: node --test src/tests/notifications-controller.test.js
-      - name: Run registration and prelaunch invitation tests
+      - name: Run registration without OTP and FIFO tests
         run: node --test src/tests/s5-fifo1-register.test.js
+      - name: Run Point Focal link access control tests
+        run: node --test src/tests/point-focal-link-access.test.js
       - name: Run anti-fraud registration signal tests
         run: node --test src/tests/antifraud.service.test.js
       - name: Run admin token validation tests
