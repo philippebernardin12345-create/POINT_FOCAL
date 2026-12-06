@@ -8,11 +8,13 @@ const email = require("../config/email");
 const notificationsService = require("../modules/notifications/notifications.service");
 
 const originalSendEmail = email.sendEmail;
-email.sendEmail = async () => ({ accepted: true });
+const sentEmails = [];
+email.sendEmail = async (payload) => { sentEmails.push(payload); return { accepted: true }; };
 
 const authService = require("../modules/auth/auth.service");
 
 async function withRegistrationStubs({ phase, root, fifoCandidate }, callback) {
+  sentEmails.length = 0;
   const client = { transactionClient: true };
   const runtimeState = {
     phase,
@@ -21,7 +23,7 @@ async function withRegistrationStubs({ phase, root, fifoCandidate }, callback) {
     leader_threshold: 50
   };
   const events = [];
-  const createdUser = { id: "created-user", is_leader: false };
+  const createdUser = { id: "created-user", email: "new-user@example.com", is_leader: false };
   let createdPayload = null;
   const originals = [];
 
@@ -95,9 +97,9 @@ async function withRegistrationStubs({ phase, root, fifoCandidate }, callback) {
       password: "test-password-123",
       confirmPassword: "test-password-123"
     });
-    return { result, events, createdUser, createdPayload };
+    return { result, events, createdUser, createdPayload, sentEmails };
   } catch (error) {
-    return { error, events, createdUser, createdPayload };
+    return { error, events, createdUser, createdPayload, sentEmails };
   } finally {
     for (const [target, key, original] of originals.reverse()) {
       target[key] = original;
@@ -105,7 +107,7 @@ async function withRegistrationStubs({ phase, root, fifoCandidate }, callback) {
   }
 }
 
-function assertSignupWithoutOtp(result, createdPayload, events) {
+function assertSignupWithoutOtp(result, createdPayload, events, sentEmails) {
   assert.equal(result.emailConfirmationRequired, false);
   assert.match(result.message, /sans confirmation OTP/i);
   assert.equal(createdPayload.emailConfirmed, true);
@@ -113,18 +115,23 @@ function assertSignupWithoutOtp(result, createdPayload, events) {
   assert.equal(createdPayload.invitationCode, null);
   assert.equal(createdPayload.linkActive, false);
   assert.equal(events.includes("saveOtp"), false);
+  assert.equal(sentEmails.length, 0);
 }
 
-test("S5 FIFO 1 - inscription en LEADER_LAUNCH rattachée à root sans OTP ni FIFO", async () => {
+test("S5 FIFO 1 - pendant LEADER_LAUNCH, l'OTP historique est conservé et le slot root est différé", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
-  const { result, events, createdUser, createdPayload } = await withRegistrationStubs({
+  const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
     phase: "LEADER_LAUNCH",
     root,
     fifoCandidate: candidate
   });
 
-  assertSignupWithoutOtp(result, createdPayload, events);
+  assert.equal(result.emailConfirmationRequired, true);
+  assert.equal(result.otpEmailSent, true);
+  assert.equal(createdPayload.emailConfirmed, false);
+  assert.equal(events.includes("saveOtp"), true);
+  assert.equal(sentEmails.length, 1);
   assert.equal(createdUser.sponsor_id, root.id);
   assert.equal(result.sponsorAssignment, "root");
   assert.equal(events.includes("fifo"), false);
@@ -139,13 +146,13 @@ test("S5 FIFO 1 - inscription en LEADER_LAUNCH rattachée à root sans OTP ni FI
 test("S5 FIFO 1 - en NORMAL_OPERATION le parrain FIFO devient sponsor personnel et structurel", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
-  const { result, events, createdUser, createdPayload } = await withRegistrationStubs({
+  const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
     phase: "NORMAL_OPERATION",
     root,
     fifoCandidate: candidate
   });
 
-  assertSignupWithoutOtp(result, createdPayload, events);
+  assertSignupWithoutOtp(result, createdPayload, events, sentEmails);
   assert.equal(createdUser.sponsor_id, candidate.id);
   assert.equal(result.sponsorAssignment, "fifo");
   assert.equal(
