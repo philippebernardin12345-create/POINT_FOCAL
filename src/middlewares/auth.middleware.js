@@ -93,6 +93,27 @@ async function authenticate(req, res, next) {
 }
 
 /**
+ * Accès aux fonctions réservées aux membres ayant reçu leur lien personnel PF.
+ * Le root conserve son accès administratif.
+ */
+function requirePointFocalLink(req, res, next) {
+  const user = req.user;
+  const hasPersonalLink =
+    Boolean(String(user?.invitation_code || "").trim()) &&
+    (user?.link_active === true || user?.link_active === 1 || String(user?.link_active).toLowerCase() === "true");
+
+  if (user?.is_root === true || user?.is_root === 1 || String(user?.is_root).toLowerCase() === "true" || hasPersonalLink) {
+    return next();
+  }
+
+  return res.status(403).json({
+    success: false,
+    code: "POINT_FOCAL_LINK_REQUIRED",
+    message: "Votre lien personnel Point Focal n’est pas encore activé. Terminez le parcours d’activation pour accéder au tableau de bord."
+  });
+}
+
+/**
  * Middleware optionnel - Vérifie la présence d'un token mais ne bloque pas
  * 
  * @param {Request} req - Requête Express
@@ -155,6 +176,7 @@ function requireAdmin(req, res, next) {
 
 module.exports = {
   authenticate,
+  requirePointFocalLink,
   optionalAuth,
   requireAdmin
 };
