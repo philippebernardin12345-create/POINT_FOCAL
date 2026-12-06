@@ -217,6 +217,7 @@ async function register(payload) {
           passwordHash,
           language,
           status: "pending",
+          emailConfirmed: true,
           sponsorId: sponsor.id,
           campaignId: campaign.id,
           invitationCode: null,
@@ -280,37 +281,6 @@ async function register(payload) {
     return createdUser;
   });
 
-  const otp = generateOtp();
-
-  const otpExpiresAt =
-    new Date(
-      Date.now() + 15 * 60 * 1000
-    );
-
-  await authRepository.saveEmailOtp(
-    user.id,
-    hashOtp(otp, process.env.JWT_SECRET),
-    otpExpiresAt
-  );
-
-  let otpEmailSent = true;
-  try {
-    await sendEmail({
-      to: user.email,
-      subject: "Code de confirmation Point Focal",
-      html: `
-        <h2>Bienvenue sur Point Focal</h2>
-        <p>Votre code de confirmation est :</p>
-        <h1 style="letter-spacing:4px;">${otp}</h1>
-        <p>Ce code expire dans 15 minutes.</p>
-        <p>Retournez sur Point Focal et saisissez ce code pour activer votre compte.</p>
-      `
-    });
-  } catch (error) {
-    otpEmailSent = false;
-    console.error("[auth] Brevo did not accept the confirmation email:", error.code || error.message);
-  }
-
   let assignmentMessage =
     "Votre parrain personnel a été enregistré.";
 
@@ -331,13 +301,19 @@ async function register(payload) {
     console.error("[notifications] Notification d'inscription non bloquante :", error.message);
   }
 
+  // Inscription sans OTP après la clôture du prélancement.
+  // Le compte reste pending et sans lien personnel : il ne peut pas accéder au tableau de bord.
+  try {
+    await notificationsService.notifyRegistration(user.id);
+  } catch (error) {
+    console.error("[notifications] Notification d'inscription non bloquante :", error.message);
+  }
+
   return {
     user,
     sponsorAssignment,
-    otpEmailSent,
-    message: otpEmailSent
-      ? `Inscription réussie. ${assignmentMessage} Le code OTP a été remis au service d’envoi. Vérifiez aussi les courriers indésirables et Promotions.`
-      : `Compte créé. ${assignmentMessage} L’e-mail contenant le code n’a pas pu être transmis. Ouvrez la page de confirmation et utilisez « Renvoyer le code OTP ».`
+    emailConfirmationRequired: false,
+    message: `Compte créé sans confirmation OTP. ${assignmentMessage} Connectez-vous pour poursuivre l'activation. Le tableau de bord sera accessible après attribution de votre lien personnel Point Focal.`
   };
 }
 async function createPrelaunchInvite(userId) {
