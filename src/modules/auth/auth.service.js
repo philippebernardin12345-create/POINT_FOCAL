@@ -104,6 +104,8 @@ async function register(payload) {
   const isPrelaunchLeader = false;
   const linkActive = false;
 
+  let skipOtpConfirmation = false;
+
   const user = await db.withTransaction(async (client) => {
 
     /*
@@ -119,6 +121,11 @@ async function register(payload) {
     if (!runtimeState) {
       throw new Error("V106_RUNTIME_STATE_NOT_CONFIGURED");
     }
+
+    if (!["LEADER_LAUNCH", "NORMAL_OPERATION"].includes(runtimeState.phase)) {
+      throw new Error("INSCRIPTION_PHASE_NOT_OPEN");
+    }
+    skipOtpConfirmation = runtimeState.phase === "NORMAL_OPERATION";
 
     let prelaunchInviteHash = null;
 
@@ -217,7 +224,7 @@ async function register(payload) {
           passwordHash,
           language,
           status: "pending",
-          emailConfirmed: true,
+          emailConfirmed: skipOtpConfirmation,
           sponsorId: sponsor.id,
           campaignId: campaign.id,
           invitationCode: null,
@@ -294,15 +301,61 @@ async function register(payload) {
       "Votre compte a été rattaché à la racine Point Focal.";
   }
 
-  // Notification interne de bienvenue, créée après la création réussie du compte.
+  // Pendant LEADER_LAUNCH, conserver l'OTP historique.
+  // Après le prélancement (NORMAL_OPERATION), l'adresse est confirmée à l'inscription.
+  if (!skipOtpConfirmation) {
+    const otp = generateOtp();
+    const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await authRepository.saveEmailOtp(
+      user.id,
+      hashOtp(otp, process.env.JWT_SECRET),
+      otpExpiresAt
+    );
+
+    let otpEmailSent = true;
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Code de confirmation Point Focal",
+        html: `
+          <h2>Bienvenue sur Point Focal</h2>
+          <p>Votre code de confirmation est :</p>
+          <h1 style="letter-spacing:4px;">${otp}</h1>
+          <p>Ce code expire dans 15 minutes.</p>
+          <p>Retournez sur Point Focal et saisissez-le pour confirmer votre adresse.</p>
+        `
+      });
+    } catch (error) {
+      otpEmailSent = false;
+      console.error("[auth] Brevo did not accept the confirmation email:", error.code || error.message);
+    }
+
+    try {
+      await notificationsService.notifyRegistration(user.id);
+    } catch (error) {
+      console.error("[notifications] Notification d'inscription non bloquante :", error.message);
+    }
+
+    return {
+      user,
+      sponsorAssignment,
+      emailConfirmationRequired: true,
+      otpEmailSent,
+      message: otpEmailSent
+        ? `Inscription réussie. ${assignmentMessage} Vérifiez votre e-mail pour confirmer votre adresse.`
+        : `Compte créé. ${assignmentMessage} L’e-mail OTP n’a pas pu être transmis. Utilisez « Renvoyer le code OTP ».`
+    };
+  }
+
+  // En NORMAL_OPERATION, aucun OTP n'est généré ni envoyé.
+  // Le compte reste pending et sans lien personnel : aucun accès au tableau de bord.
   try {
     await notificationsService.notifyRegistration(user.id);
   } catch (error) {
     console.error("[notifications] Notification d'inscription non bloquante :", error.message);
   }
 
-  // Inscription sans OTP après la clôture du prélancement.
-  // Le compte reste pending et sans lien personnel : il ne peut pas accéder au tableau de bord.
   return {
     user,
     sponsorAssignment,
