@@ -22,7 +22,7 @@ router.get("/next", authenticate, opportunitiesController.getNext);
  * déjà attribué à l'utilisateur pour l'opportunité. Cela empêche de faire
  * vérifier arbitrairement une URL tierce via cette route.
  */
-router.post("/inactivity/report", authenticate, inactivityController.report);
+router.post("/inactivity/report", authenticate, requirePointFocalLink, inactivityController.report);
 
 /* Garder la route paramétrique après les routes fixes. */
 router.get("/:slug", opportunitiesController.getBySlug);
