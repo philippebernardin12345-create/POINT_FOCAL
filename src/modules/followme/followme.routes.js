@@ -22,7 +22,7 @@ const followmeController = require("./followme.controller");
  * - targetAddress: string (Optionnel - Adresse cible)
  * - paymentHash: string (Optionnel - Hash de paiement)
  */
-router.post("/register", authenticate, requirePointFocalLink, followmeController.registerLink);
+router.post("/register", authenticate, followmeController.registerLink);
 
 /**
  * GET /api/followme/links
