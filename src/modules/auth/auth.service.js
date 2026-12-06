@@ -303,12 +303,6 @@ async function register(payload) {
 
   // Inscription sans OTP après la clôture du prélancement.
   // Le compte reste pending et sans lien personnel : il ne peut pas accéder au tableau de bord.
-  try {
-    await notificationsService.notifyRegistration(user.id);
-  } catch (error) {
-    console.error("[notifications] Notification d'inscription non bloquante :", error.message);
-  }
-
   return {
     user,
     sponsorAssignment,
