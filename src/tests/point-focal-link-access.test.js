@@ -6,6 +6,8 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || "ci-only-test-secret";
 const { requirePointFocalLink } = require("../middlewares/auth.middleware");
 const followMeRoutes = require("../modules/followme/followme.routes");
 const opportunityRoutes = require("../modules/opportunities/opportunities.routes");
+const notificationRoutes = require("../modules/notifications/notifications.routes");
+const authRoutes = require("../modules/auth/auth.routes");
 
 function invokeGuard(user) {
   let nextCalled = false;
@@ -107,4 +109,27 @@ test("le signalement d'inactivité exige le lien personnel actif", () => {
   const route = routeFor(opportunityRoutes, "/inactivity/report", "post");
   assert.ok(route);
   assert.ok(middlewareNames(route).includes("requirePointFocalLink"));
+});
+
+test("les notifications personnelles exigent le lien actif", () => {
+  for (const [path, method] of [
+    ["/", "get"],
+    ["/unread/count", "get"],
+    ["/:notificationId/read", "put"],
+    ["/read-all", "put"]
+  ]) {
+    const route = routeFor(notificationRoutes, path, method);
+    assert.ok(route, `route ${method.toUpperCase()} ${path} présente`);
+    assert.ok(middlewareNames(route).includes("requirePointFocalLink"));
+  }
+});
+
+test("la lecture du profil reste possible pour décider du parcours, mais sa modification est protégée", () => {
+  const me = routeFor(authRoutes, "/me", "get");
+  assert.ok(me);
+  assert.equal(middlewareNames(me).includes("requirePointFocalLink"), false);
+
+  const preference = routeFor(authRoutes, "/me/whatsapp-visibility", "patch");
+  assert.ok(preference);
+  assert.ok(middlewareNames(preference).includes("requirePointFocalLink"));
 });
