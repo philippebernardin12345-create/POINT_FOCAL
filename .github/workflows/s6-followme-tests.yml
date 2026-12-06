@@ -22,5 +22,8 @@ jobs:
         run: |
           node --check src/core/followme.engine.js
           node --check src/tests/s6-followme-characterization.test.js
+          node --check src/tests/point-focal-link-access.test.js
       - name: Run Follow Me characterization tests
         run: node --test src/tests/s6-followme-characterization.test.js
+      - name: Run Point Focal link access control tests
+        run: node --test src/tests/point-focal-link-access.test.js
