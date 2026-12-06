@@ -168,13 +168,13 @@ test("S5 FIFO 1 - en NORMAL_OPERATION le parrain FIFO devient sponsor personnel 
 
 test("S5 FIFO 1 - sans candidat disponible, NORMAL_OPERATION rattache le membre à root", async () => {
   const root = { id: "root-user" };
-  const { result, events, createdUser, createdPayload } = await withRegistrationStubs({
+  const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
     phase: "NORMAL_OPERATION",
     root,
     fifoCandidate: null
   });
 
-  assertSignupWithoutOtp(result, createdPayload, events);
+  assertSignupWithoutOtp(result, createdPayload, events, sentEmails);
   assert.equal(createdUser.sponsor_id, root.id);
   assert.equal(result.sponsorAssignment, "root");
   assert.equal(events.includes("fifo"), true);
