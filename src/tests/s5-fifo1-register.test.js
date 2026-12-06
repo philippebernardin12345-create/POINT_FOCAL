@@ -12,16 +12,17 @@ email.sendEmail = async () => ({ accepted: true });
 
 const authService = require("../modules/auth/auth.service");
 
-async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInviteToken }, callback) {
+async function withRegistrationStubs({ phase, root, fifoCandidate }, callback) {
   const client = { transactionClient: true };
   const runtimeState = {
     phase,
     root_user_id: root.id,
-    leader_count: 0,
+    leader_count: phase === "NORMAL_OPERATION" ? 50 : 0,
     leader_threshold: 50
   };
   const events = [];
   const createdUser = { id: "created-user", is_leader: false };
+  let createdPayload = null;
   const originals = [];
 
   function replace(target, key, value) {
@@ -32,16 +33,13 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInvi
   replace(authRepository, "findUserByEmail", async () => null);
   replace(authRepository, "getActiveCampaign", async () => ({ id: "campaign-1" }));
   replace(authRepository, "findUserByInvitationCode", async () => null);
-  replace(authRepository, "findAvailablePrelaunchInvite", async (tokenHash, options) => {
-    assert.equal(options.client, client);
+  replace(authRepository, "findAvailablePrelaunchInvite", async () => {
     events.push("findPrelaunchInvite");
-    return /^[a-f0-9]{64}$/.test(tokenHash) ? { id: "invite-1" } : null;
+    return null;
   });
-  replace(authRepository, "claimPrelaunchInvite", async (tokenHash, userId, options) => {
-    assert.equal(options.client, client);
-    assert.equal(userId, createdUser.id);
+  replace(authRepository, "claimPrelaunchInvite", async () => {
     events.push("claimPrelaunchInvite");
-    return { id: "invite-1" };
+    return null;
   });
   replace(authRepository, "findOldestAvailableSponsorForFifo", async (options) => {
     assert.equal(options.client, client);
@@ -50,6 +48,7 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInvi
   });
   replace(authRepository, "createUser", async (payload, options) => {
     assert.equal(options.client, client);
+    createdPayload = payload;
     createdUser.sponsor_id = payload.sponsorId;
     events.push("createUser");
     return createdUser;
@@ -92,13 +91,13 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInvi
     const result = await authService.register({
       email: "new-user@example.com",
       whatsapp: "+243000000000",
-      password: "test-password",
-      confirmPassword: "test-password",
-      prelaunchInviteToken
+      countryCode: "CD",
+      password: "test-password-123",
+      confirmPassword: "test-password-123"
     });
-    return { result, events, createdUser };
+    return { result, events, createdUser, createdPayload };
   } catch (error) {
-    return { error, events, createdUser };
+    return { error, events, createdUser, createdPayload };
   } finally {
     for (const [target, key, original] of originals.reverse()) {
       target[key] = original;
@@ -106,64 +105,47 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInvi
   }
 }
 
-test("S5 FIFO 1 - une inscription invitée en LEADER_LAUNCH va à root, sans FIFO", async () => {
+function assertSignupWithoutOtp(result, createdPayload, events) {
+  assert.equal(result.emailConfirmationRequired, false);
+  assert.match(result.message, /sans confirmation OTP/i);
+  assert.equal(createdPayload.emailConfirmed, true);
+  assert.equal(createdPayload.status, "pending");
+  assert.equal(createdPayload.invitationCode, null);
+  assert.equal(createdPayload.linkActive, false);
+  assert.equal(events.includes("saveOtp"), false);
+}
+
+test("S5 FIFO 1 - inscription en LEADER_LAUNCH rattachée à root sans OTP ni FIFO", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
-  const { result, events, createdUser } = await withRegistrationStubs({
+  const { result, events, createdUser, createdPayload } = await withRegistrationStubs({
     phase: "LEADER_LAUNCH",
     root,
-    fifoCandidate: candidate,
-    prelaunchInviteToken: "valid-invite-token"
+    fifoCandidate: candidate
   });
 
+  assertSignupWithoutOtp(result, createdPayload, events);
   assert.equal(createdUser.sponsor_id, root.id);
   assert.equal(result.sponsorAssignment, "root");
-  assert.ok(events.indexOf("notifyRegistration") > events.indexOf("saveOtp"));
   assert.equal(events.includes("fifo"), false);
+  assert.equal(events.includes("notifyRegistration"), true);
+  assert.equal(events.includes("rollback"), false);
   assert.equal(
     events.some((event) => Array.isArray(event) && event[0] === "placement"),
     false
   );
 });
 
-test("S5 FIFO 1 - une inscription non invitée est refusée pendant LEADER_LAUNCH", async () => {
-  const root = { id: "root-user" };
-  const candidate = { id: "fifo-candidate" };
-  const { error, events } = await withRegistrationStubs({
-    phase: "LEADER_LAUNCH",
-    root,
-    fifoCandidate: candidate
-  });
-
-  assert.match(error.message, /invitation/i);
-  assert.equal(events.includes("createUser"), false);
-  assert.equal(events.includes("notifyRegistration"), false);
-  assert.equal(events.includes("fifo"), false);
-  assert.equal(events.includes("rollback"), true);
-});
-
-test("S5 FIFO 1 - un code d'invitation valable est consommé avec l'inscription", async () => {
-  const root = { id: "root-user" };
-  const { result, events } = await withRegistrationStubs({
-    phase: "LEADER_LAUNCH",
-    root,
-    fifoCandidate: null,
-    prelaunchInviteToken: "valid-invite-token"
-  });
-
-  assert.equal(result.sponsorAssignment, "root");
-  assert.equal(events.includes("claimPrelaunchInvite"), true);
-});
-
 test("S5 FIFO 1 - en NORMAL_OPERATION le parrain FIFO devient sponsor personnel et structurel", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
-  const { result, events, createdUser } = await withRegistrationStubs({
+  const { result, events, createdUser, createdPayload } = await withRegistrationStubs({
     phase: "NORMAL_OPERATION",
     root,
     fifoCandidate: candidate
   });
 
+  assertSignupWithoutOtp(result, createdPayload, events);
   assert.equal(createdUser.sponsor_id, candidate.id);
   assert.equal(result.sponsorAssignment, "fifo");
   assert.equal(
@@ -177,14 +159,15 @@ test("S5 FIFO 1 - en NORMAL_OPERATION le parrain FIFO devient sponsor personnel 
   );
 });
 
-test("S5 FIFO 1 - sans candidat disponible, NORMAL_OPERATION retombe sur root", async () => {
+test("S5 FIFO 1 - sans candidat disponible, NORMAL_OPERATION rattache le membre à root", async () => {
   const root = { id: "root-user" };
-  const { result, events, createdUser } = await withRegistrationStubs({
+  const { result, events, createdUser, createdPayload } = await withRegistrationStubs({
     phase: "NORMAL_OPERATION",
     root,
     fifoCandidate: null
   });
 
+  assertSignupWithoutOtp(result, createdPayload, events);
   assert.equal(createdUser.sponsor_id, root.id);
   assert.equal(result.sponsorAssignment, "root");
   assert.equal(events.includes("fifo"), true);
