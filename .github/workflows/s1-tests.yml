@@ -40,6 +40,7 @@ jobs:
           node --check src/modules/auth/auth.repository.js
           node --check src/modules/auth/auth.controllers.js
           node --check src/modules/auth/auth.routes.js
+          node --check src/modules/notifications/notifications.routes.js
           node --check src/middlewares/auth-rate-limit.middleware.js
           node --check src/middlewares/turnstile.middleware.js
           node --check src/tests/auth-email-confirmation-routes.test.js
