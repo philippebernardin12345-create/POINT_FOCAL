@@ -112,7 +112,7 @@ async function createUser(user, options = {}) {
       $10,
       $11,
       $12,
-      false
+      $13
     )
     RETURNING
       id,
@@ -143,7 +143,8 @@ async function createUser(user, options = {}) {
       user.invitationCode,
       user.isLeader === true,
       user.isPrelaunchLeader === true,
-      user.linkActive === true
+      user.linkActive === true,
+      user.emailConfirmed === true
     ]
   );
 
