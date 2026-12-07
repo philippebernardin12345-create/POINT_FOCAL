@@ -24,11 +24,14 @@ const db = require("../config/db");
 const authRepository = require("../modules/auth/auth.repository");
 
 function createPool() {
+  const databaseHost = new URL(process.env.TEST_DATABASE_URL).hostname;
+  const ssl = ["localhost", "127.0.0.1", "postgres"].includes(databaseHost)
+    ? false
+    : { rejectUnauthorized: false };
+
   return new Pool({
     connectionString: process.env.TEST_DATABASE_URL,
-    ssl: {
-      rejectUnauthorized: false
-    },
+    ssl,
     family: 4,
     max: 1
   });
