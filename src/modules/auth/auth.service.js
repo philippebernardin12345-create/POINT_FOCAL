@@ -105,6 +105,7 @@ async function register(payload) {
   const linkActive = false;
 
   let skipOtpConfirmation = false;
+  let globalPlacementSponsor = null;
 
   const user = await db.withTransaction(async (client) => {
 
@@ -193,10 +194,9 @@ async function register(payload) {
       }
     } else {
       /*
-        NORMAL_OPERATION :
-        Sans code de parrain, le rattachement structurel revient
-        directement à la racine. Le FIFO ne détermine jamais
-        users.sponsor_id : il est réservé aux liens du Business 1.
+        NORMAL_OPERATION : sans code, la racine reste le parrain
+        structurel. Le placement global est attribué séparément
+        par le FIFO après création du compte.
       */
       sponsor = await v106Runtime.resolveRootUser({ client });
 
@@ -263,16 +263,30 @@ async function register(payload) {
       String(sponsor.id) === String(runtimeState.root_user_id);
 
     if (!deferRootStructuralSlot) {
+      /*
+        En NORMAL_OPERATION, le placement global est indépendant
+        du parrain personnel : le FIFO choisit le membre éligible
+        le plus ancien qui possède encore une place.
+        En LEADER_LAUNCH, conserver le rattachement de prélancement.
+      */
+      globalPlacementSponsor = runtimeState.phase === "NORMAL_OPERATION"
+        ? await authRepository.findOldestAvailableSponsorForFifo({ client })
+        : sponsor;
+
+      if (!globalPlacementSponsor) {
+        throw new Error("Aucune place disponible dans le FIFO de placement global.");
+      }
+
       const globalSponsorship =
         await v106Runtime.assignGlobalSponsor(
-          sponsor.id,
+          globalPlacementSponsor.id,
           createdUser.id,
           { client }
         );
 
       if (!globalSponsorship) {
         throw new Error(
-          "Impossible d'enregistrer le parrainage global V10.6."
+          "Impossible d'enregistrer le placement global V10.6."
         );
       }
     }
@@ -290,7 +304,7 @@ async function register(payload) {
 
   if (sponsorAssignment === "root") {
     assignmentMessage =
-      "Votre compte a été rattaché à la racine Point Focal.";
+      "Votre parrain structurel est la racine Point Focal.";
   }
 
   // Pendant LEADER_LAUNCH, conserver l'OTP historique.
@@ -332,6 +346,7 @@ async function register(payload) {
     return {
       user,
       sponsorAssignment,
+      globalPlacementSponsorId: globalPlacementSponsor?.id || null,
       emailConfirmationRequired: true,
       otpEmailSent,
       message: otpEmailSent
@@ -351,8 +366,9 @@ async function register(payload) {
   return {
     user,
     sponsorAssignment,
+    globalPlacementSponsorId: globalPlacementSponsor?.id || null,
     emailConfirmationRequired: false,
-    message: `Compte créé sans confirmation OTP. ${assignmentMessage} Connectez-vous pour poursuivre l'activation. Le tableau de bord sera accessible après attribution de votre lien personnel Point Focal.`
+    message: `Compte créé sans confirmation OTP. ${assignmentMessage} Le placement global est effectué séparément par le FIFO. Connectez-vous pour poursuivre l'activation. Le tableau de bord sera accessible après attribution de votre lien personnel Point Focal.`
   };
 }
 async function createPrelaunchInvite(userId) {
