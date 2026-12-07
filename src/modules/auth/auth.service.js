@@ -255,7 +255,8 @@ async function register(payload) {
       La relation v106_global_sponsorships sera créée atomiquement
       lors de la confirmation OTP si le candidat devient préleader.
 
-      En NORMAL_OPERATION, le comportement historique est conservé.
+      En NORMAL_OPERATION, le placement global est choisi séparément
+      par le FIFO et ne remplace jamais le parrain structurel.
     */
     const deferRootStructuralSlot =
       runtimeState?.phase === "LEADER_LAUNCH" &&
