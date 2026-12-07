@@ -78,15 +78,15 @@ async function findBusinessBySlug(slug) {
   return result.rows[0] || null;
 }
 
-async function findConfiguredEntryBusiness() {
-  const result = await db.query(
+async function findConfiguredEntryBusiness(client = db) {
+  const result = await client.query(
     `
-    SELECT b.slug, b.nom, b.montant_provision, b.format_lien,
+    SELECT o.id AS opportunity_id, b.slug, b.nom, b.montant_provision, b.format_lien,
            b.type_verification, b.genere_lien_pf
     FROM pf_businesses b
     JOIN opportunities o ON o.slug = b.slug
     WHERE b.actif = true AND o.status = 'ACTIVE' AND o.is_entry = true
-    ORDER BY o.position ASC NULLS LAST, o.priority DESC NULLS LAST, o.id ASC
+    ORDER BY o.position ASC NULLS LAST, o.priority ASC NULLS LAST, o.id ASC
     LIMIT 1
     `
   );
