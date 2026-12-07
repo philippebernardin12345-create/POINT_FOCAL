@@ -323,7 +323,7 @@ async function countPrelaunchLeaders() {
   return result.rows[0]?.total || 0;
 }
 
-async function findOldestAvailableSponsorForFifo(options = {}) {
+async function findOldestAvailableSponsorForGlobalPlacementFifo(options = {}) {
   const client = options.client;
   const runner = client || db;
   const excludedIds = [];
@@ -620,7 +620,8 @@ module.exports = {
   promoteConfirmedRootSponsoredLeader,
   countRootLeaders,
   countPrelaunchLeaders,
-  findOldestAvailableSponsorForFifo,
+  findOldestAvailableSponsorForGlobalPlacementFifo,
+  findOldestAvailableSponsorForFifo: findOldestAvailableSponsorForGlobalPlacementFifo,
 
   activatePrelaunchLeadersIfLimitReached,
   savePasswordResetToken,
