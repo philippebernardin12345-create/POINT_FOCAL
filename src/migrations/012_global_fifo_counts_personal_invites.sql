@@ -85,9 +85,9 @@ BEGIN
   -- Pendant le prélancement, les 50 relations racine sont gérées
   -- par le mécanisme historique. En opération normale, chaque
   -- invité personnel et chaque placement global consomme une place.
-  IF NOT (
-    v_phase = 'LEADER_LAUNCH'
-    AND p_sponsor_user_id = v_root_user_id
+  IF (
+    v_phase <> 'LEADER_LAUNCH'
+    OR p_sponsor_user_id IS DISTINCT FROM v_root_user_id
   ) THEN
     SELECT COUNT(*)::int
     INTO v_direct_count
