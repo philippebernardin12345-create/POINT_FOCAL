@@ -72,7 +72,7 @@ test("assignment skips video for an existing active Point Focal link with invita
     link_active: true,
     invitation_code: "PF-LEADER",
     sponsor_user_id: "sponsor-1",
-    sponsor_victory_link: "https://victoryautomatic.com/user/register/sponsor",
+    sponsor_victory_link: "https://xglobalmatrix.com/public/register.php?referral=sponsor",
     status: "active"
   };
 
@@ -121,7 +121,7 @@ test("assignment writes only after server video completion is confirmed", async 
   repository.user = {
     id: "user-1",
     sponsor_user_id: "sponsor-1",
-    sponsor_victory_link: "https://victoryautomatic.com/user/register/sponsor",
+    sponsor_victory_link: "https://xglobalmatrix.com/public/register.php?referral=sponsor",
     status: "active"
   };
 
@@ -176,12 +176,12 @@ test("personal-link endpoint skips video only for an existing active Point Focal
   assert.equal(repository.writes, 2);
 });
 
-test("video service trusts only a completed server state with at least 200 seconds", async () => {
+test("video service accepts previously completed sessions from 180 seconds", async () => {
   const servicePath = require.resolve("../modules/video/video.service");
   const repositoryPath = require.resolve("../modules/video/video.repository");
   const previousService = require.cache[servicePath];
   const previousRepository = require.cache[repositoryPath];
-  let state = { is_completed: true, watched_seconds: 200 };
+  let state = { is_completed: true, watched_seconds: 180 };
   const videoRepository = {
     findVideoStateByUserId: async () => state
   };
@@ -192,7 +192,7 @@ test("video service trusts only a completed server state with at least 200 secon
     const actualVideoService = require("../modules/video/video.service");
 
     assert.equal(await actualVideoService.isVideoCompleted("user-1"), true);
-    state = { is_completed: true, watched_seconds: 199 };
+    state = { is_completed: true, watched_seconds: 179 };
     assert.equal(await actualVideoService.isVideoCompleted("user-1"), false);
     state = { is_completed: false, watched_seconds: 200 };
     assert.equal(await actualVideoService.isVideoCompleted("user-1"), false);

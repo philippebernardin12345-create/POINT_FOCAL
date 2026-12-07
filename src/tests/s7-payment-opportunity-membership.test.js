@@ -87,6 +87,10 @@ cacheModule(modulePaths.paymentRepository, {
   async findUserByVictoryIdentifier(identifier) {
     return identifier === "parent-1" ? { id: "parent-1" } : null;
   },
+  async findBusinessBySlug(slug) {
+    assert.equal(slug, "victory-automatic");
+    return { actif: true, montant_provision: 2.03, type_verification: "adresse_hash" };
+  },
   async findPaymentByHash() { return null; },
   async savePayment(...args) {
     savedPaymentCall = { args, transactionOpen };
@@ -173,7 +177,8 @@ test("validated Victory Automatic payment records opportunity membership in the 
   const result = await paymentService.autoTrigger("user-42", {
     victoryLink,
     adresseCible: targetAddress,
-    txHash
+    txHash,
+    business: "victory-automatic"
   });
 
   assert.equal(result.success, true);
@@ -229,7 +234,7 @@ test("Victory payment rejects an assigned sponsor absent from Point Focal", asyn
       "user-42",
       "https://victoryautomatic.com/user/register/member-43"
     ),
-    /parrain Victory attribué n’est pas enregistré/i
+    /parrain attribué n’est pas enregistré/i
   );
 });
 
@@ -241,7 +246,7 @@ test("Victory link with a blank assigned sponsor is rejected", async () => {
       "user-42",
       "https://victoryautomatic.com/user/register/member-44"
     ),
-    /parrain Victory attribué est introuvable/i
+    /parrain attribué est introuvable/i
   );
 });
 
