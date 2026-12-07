@@ -13,9 +13,13 @@ const { Pool } = require("pg");
 const authRepository = require("../modules/auth/auth.repository");
 
 async function setupDatabase() {
+  const databaseHost = new URL(process.env.TEST_DATABASE_URL).hostname;
+  const ssl = ["localhost", "127.0.0.1", "postgres"].includes(databaseHost)
+    ? false
+    : { rejectUnauthorized: false };
   const pool = new Pool({
     connectionString: process.env.TEST_DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
+    ssl,
     family: 4
   });
   const client = await pool.connect();
