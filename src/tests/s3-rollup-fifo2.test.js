@@ -206,6 +206,12 @@ function supabaseProjectRef(connectionString) {
 function assertTestDatabaseIsDistinct() {
   const testUrl = process.env.TEST_DATABASE_URL;
   if (!testUrl) throw new Error("TEST_DATABASE_URL_REQUIRED");
+
+  const hostname = new URL(testUrl).hostname;
+  if (["localhost", "127.0.0.1", "postgres"].includes(hostname)) {
+    return;
+  }
+
   const productionProjectRef = process.env.PRODUCTION_SUPABASE_PROJECT_REF;
   if (!productionProjectRef) {
     throw new Error("PRODUCTION_SUPABASE_PROJECT_REF_REQUIRED");
