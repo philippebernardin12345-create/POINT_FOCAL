@@ -13,7 +13,7 @@ email.sendEmail = async (payload) => { sentEmails.push(payload); return { accept
 
 const authService = require("../modules/auth/auth.service");
 
-async function withRegistrationStubs({ phase, root, fifoCandidate }, callback) {
+async function withRegistrationStubs({ phase, root, fifoCandidate, providedSponsorCode, personalSponsor }, callback) {
   sentEmails.length = 0;
   const client = { transactionClient: true };
   const runtimeState = {
@@ -34,7 +34,9 @@ async function withRegistrationStubs({ phase, root, fifoCandidate }, callback) {
 
   replace(authRepository, "findUserByEmail", async () => null);
   replace(authRepository, "getActiveCampaign", async () => ({ id: "campaign-1" }));
-  replace(authRepository, "findUserByInvitationCode", async () => null);
+  replace(authRepository, "findUserByInvitationCode", async (code) =>
+    code === providedSponsorCode ? personalSponsor : null
+  );
   replace(authRepository, "findAvailablePrelaunchInvite", async () => {
     events.push("findPrelaunchInvite");
     return null;
@@ -92,6 +94,7 @@ async function withRegistrationStubs({ phase, root, fifoCandidate }, callback) {
   try {
     const result = await authService.register({
       email: "new-user@example.com",
+      invitationCode: providedSponsorCode,
       whatsapp: "+243000000000",
       countryCode: "CD",
       password: "test-password-123",
@@ -171,6 +174,33 @@ test("S5 - en NORMAL_OPERATION, le parrain structurel reste root et le placement
 });
 
 
+
+test("S5 - avec un code valide, le sponsor réel reste sponsor_id tandis que le FIFO choisit le placement global", async () => {
+  const root = { id: "root-user" };
+  const personalSponsor = { id: "real-sponsor", link_active: true };
+  const fifoCandidate = { id: "global-fifo-candidate" };
+  const { result, events, createdUser, createdPayload } = await withRegistrationStubs({
+    phase: "NORMAL_OPERATION",
+    root,
+    fifoCandidate,
+    providedSponsorCode: "REAL123",
+    personalSponsor
+  });
+
+  assert.equal(createdPayload.sponsorId, personalSponsor.id);
+  assert.equal(createdUser.sponsor_id, personalSponsor.id);
+  assert.equal(result.sponsorAssignment, "personal");
+  assert.equal(result.globalPlacementSponsorId, fifoCandidate.id);
+  assert.equal(
+    events.some((event) =>
+      Array.isArray(event) &&
+      event[0] === "placement" &&
+      event[1] === fifoCandidate.id &&
+      event[2] === createdUser.id
+    ),
+    true
+  );
+});
 
 test("S5 FIFO placement - un invité personnel consomme une place et laisse une place FIFO", async () => {
   const queries = [];
