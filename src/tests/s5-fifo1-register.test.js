@@ -146,7 +146,7 @@ test("S5 FIFO 1 - pendant LEADER_LAUNCH, l'OTP historique est conservé et le sl
   );
 });
 
-test("S5 - en NORMAL_OPERATION, le parrain structurel reste root et le placement global passe par le FIFO", async () => {
+test("S5 - en NORMAL_OPERATION, sans code, aucun parrain personnel et le placement global passe par le FIFO", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
   const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
@@ -156,10 +156,10 @@ test("S5 - en NORMAL_OPERATION, le parrain structurel reste root et le placement
   });
 
   assertSignupWithoutOtp(result, createdPayload, events, sentEmails);
-  assert.equal(createdUser.sponsor_id, root.id);
-  assert.equal(result.sponsorAssignment, "root");
+  assert.equal(createdUser.sponsor_id, null);
+  assert.equal(result.sponsorAssignment, "unassigned");
   assert.equal(events.includes("fifo"), true);
-  assert.equal(events.includes("root"), true);
+  assert.equal(events.includes("root"), false);
   assert.equal(
     events.some((event) =>
       Array.isArray(event) &&
@@ -169,11 +169,25 @@ test("S5 - en NORMAL_OPERATION, le parrain structurel reste root et le placement
     ),
     true
   );
-  assert.equal(createdUser.sponsor_id, root.id);
+  assert.equal(createdUser.sponsor_id, null);
   assert.equal(result.globalPlacementSponsorId, candidate.id);
 });
 
 
+
+test("S5 - le code de la racine est refusé après le prélancement", async () => {
+  const root = { id: "root-user", link_active: true };
+  const { error, events, createdPayload } = await withRegistrationStubs({
+    phase: "NORMAL_OPERATION",
+    root,
+    providedSponsorCode: "ABCD1000",
+    personalSponsor: root
+  });
+
+  assert.match(error.message, /code d'invitation invalide/i);
+  assert.equal(createdPayload, null);
+  assert.equal(events.includes("rollback"), true);
+});
 
 test("S5 - avec un code valide, le sponsor réel reste sponsor_id tandis que le FIFO choisit le placement global", async () => {
   const root = { id: "root-user" };

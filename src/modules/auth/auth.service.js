@@ -11,7 +11,6 @@ const { isValidPassword } = require("../../utils/validators");
 const { hashOtp } = require("../../utils/otp");
 const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 
-const ROOT_INVITATION_CODE = "ABCD1000";
 const PRELAUNCH_INVITE_REQUIRED = false;
 
 function generateOtp() {
@@ -85,7 +84,7 @@ async function register(payload) {
   }
 
   let sponsor = null;
-  let sponsorAssignment = "personal";
+  let sponsorAssignment = "unassigned";
 
   const campaign =
     await authRepository.getActiveCampaign();
@@ -166,45 +165,15 @@ async function register(payload) {
           { client }
         );
 
-      if (
-        !sponsor &&
-        providedSponsorCode === ROOT_INVITATION_CODE
-      ) {
-        sponsor =
-          await v106Runtime.resolveRootUser({ client, lock: false });
-
-        if (!sponsor) {
-          throw new Error("ROOT_USER_NOT_CONFIGURED");
-        }
-
-        sponsorAssignment = "root";
-      }
-
-      if (!sponsor) {
+      if (!sponsor || String(sponsor.id) === String(runtimeState.root_user_id)) {
         throw new Error("Code d'invitation invalide.");
       }
 
-      if (
-        providedSponsorCode !== ROOT_INVITATION_CODE &&
-        sponsor.link_active !== true
-      ) {
-        throw new Error(
-          "Ce lien Point Focal n'est pas encore actif."
-        );
-      }
-    } else {
-      /*
-        NORMAL_OPERATION : sans code, la racine reste le parrain
-        structurel. Le placement global est attribué séparément
-        par le FIFO après création du compte.
-      */
-      sponsor = await v106Runtime.resolveRootUser({ client, lock: false });
-
-      if (!sponsor) {
-        throw new Error("ROOT_USER_NOT_CONFIGURED");
+      if (sponsor.link_active !== true) {
+        throw new Error("Ce lien Point Focal n'est pas encore actif.");
       }
 
-      sponsorAssignment = "root";
+      sponsorAssignment = "personal";
     }
 
     const createdUser =
@@ -217,7 +186,7 @@ async function register(payload) {
           language,
           status: "pending",
           emailConfirmed: skipOtpConfirmation,
-          sponsorId: sponsor.id,
+          sponsorId: sponsor?.id ?? null,
           campaignId: campaign.id,
           invitationCode: null,
           isLeader,
@@ -298,9 +267,8 @@ async function register(payload) {
   let assignmentMessage =
     "Votre parrain personnel a été enregistré.";
 
-  if (sponsorAssignment === "fifo") {
-    assignmentMessage =
-      "Un parrain disponible vous a été attribué automatiquement.";
+  if (sponsorAssignment === "unassigned") {
+    assignmentMessage = "Votre inscription a été enregistrée sans code de parrainage.";
   }
 
   if (sponsorAssignment === "root") {
