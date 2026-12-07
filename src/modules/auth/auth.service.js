@@ -194,25 +194,17 @@ async function register(payload) {
     } else {
       /*
         NORMAL_OPERATION :
-        FIFO déterministe, avec verrouillage du candidat
-        dans la transaction.
+        Sans code de parrain, le rattachement structurel revient
+        directement à la racine. Le FIFO ne détermine jamais
+        users.sponsor_id : il est réservé aux liens du Business 1.
       */
-      sponsor =
-        await authRepository.findOldestAvailableSponsorForFifo({
-          client
-        });
+      sponsor = await v106Runtime.resolveRootUser({ client });
 
-      if (sponsor) {
-        sponsorAssignment = "fifo";
-      } else {
-        sponsor = await v106Runtime.resolveRootUser({ client });
-
-        if (!sponsor) {
-          throw new Error("ROOT_USER_NOT_CONFIGURED");
-        }
-
-        sponsorAssignment = "root";
+      if (!sponsor) {
+        throw new Error("ROOT_USER_NOT_CONFIGURED");
       }
+
+      sponsorAssignment = "root";
     }
 
     const createdUser =
