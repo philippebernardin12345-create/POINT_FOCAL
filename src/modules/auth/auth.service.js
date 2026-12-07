@@ -152,7 +152,7 @@ async function register(payload) {
         }
       }
 
-      sponsor = await v106Runtime.resolveRootUser({ client });
+      sponsor = await v106Runtime.resolveRootUser({ client, lock: false });
 
       if (!sponsor) {
         throw new Error("ROOT_USER_NOT_CONFIGURED");
@@ -171,7 +171,7 @@ async function register(payload) {
         providedSponsorCode === ROOT_INVITATION_CODE
       ) {
         sponsor =
-          await v106Runtime.resolveRootUser({ client });
+          await v106Runtime.resolveRootUser({ client, lock: false });
 
         if (!sponsor) {
           throw new Error("ROOT_USER_NOT_CONFIGURED");
@@ -198,7 +198,7 @@ async function register(payload) {
         structurel. Le placement global est attribué séparément
         par le FIFO après création du compte.
       */
-      sponsor = await v106Runtime.resolveRootUser({ client });
+      sponsor = await v106Runtime.resolveRootUser({ client, lock: false });
 
       if (!sponsor) {
         throw new Error("ROOT_USER_NOT_CONFIGURED");
