@@ -172,6 +172,57 @@ test("S5 - en NORMAL_OPERATION, le parrain structurel reste root et le placement
 
 
 
+test("S5 FIFO placement - un invité personnel consomme une place et laisse une place FIFO", async () => {
+  const queries = [];
+  const client = {
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.includes("SELECT u.id")) return { rows: [{ id: "candidate-one-invite" }] };
+      if (sql.includes("SELECT\n          id,\n          email")) {
+        return { rows: [{ id: "candidate-one-invite", email: "one@example.com" }] };
+      }
+      if (sql.includes("SELECT COUNT(*)::int AS total_referrals")) {
+        return { rows: [{ total_referrals: 1 }] };
+      }
+      throw new Error("Unexpected FIFO query");
+    }
+  };
+
+  const candidate = await authRepository.findOldestAvailableSponsorForFifo({ client });
+
+  assert.equal(candidate.id, "candidate-one-invite");
+  assert.equal(candidate.total_referrals, 1);
+  assert.match(queries[0].sql, /UNION[\s\S]*invited\.sponsor_id = u\.id/);
+  assert.match(queries[2].sql, /invited\.sponsor_id = \$1/);
+});
+
+test("S5 FIFO placement - deux invités personnels saturent les deux places et excluent du FIFO", async () => {
+  const queries = [];
+  let candidateSearches = 0;
+  const client = {
+    async query(sql) {
+      queries.push(sql);
+      if (sql.includes("SELECT u.id")) {
+        candidateSearches += 1;
+        return { rows: candidateSearches === 1 ? [{ id: "candidate-two-invites" }] : [] };
+      }
+      if (sql.includes("SELECT\n          id,\n          email")) {
+        return { rows: [{ id: "candidate-two-invites", email: "two@example.com" }] };
+      }
+      if (sql.includes("SELECT COUNT(*)::int AS total_referrals")) {
+        return { rows: [{ total_referrals: 2 }] };
+      }
+      throw new Error("Unexpected FIFO query");
+    }
+  };
+
+  const candidate = await authRepository.findOldestAvailableSponsorForFifo({ client });
+
+  assert.equal(candidate, null);
+  assert.equal(candidateSearches, 2);
+  assert.match(queries[0], /invited\.sponsor_id = u\.id/);
+});
+
 test.after(() => {
   email.sendEmail = originalSendEmail;
 });
