@@ -143,7 +143,7 @@ test("S5 FIFO 1 - pendant LEADER_LAUNCH, l'OTP historique est conservé et le sl
   );
 });
 
-test("S5 FIFO 1 - en NORMAL_OPERATION le parrain FIFO devient sponsor personnel et structurel", async () => {
+test("S5 - en NORMAL_OPERATION, sans code, le nouveau membre est rattaché à root sans appeler le FIFO", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
   const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
@@ -153,31 +153,9 @@ test("S5 FIFO 1 - en NORMAL_OPERATION le parrain FIFO devient sponsor personnel 
   });
 
   assertSignupWithoutOtp(result, createdPayload, events, sentEmails);
-  assert.equal(createdUser.sponsor_id, candidate.id);
-  assert.equal(result.sponsorAssignment, "fifo");
-  assert.equal(
-    events.some((event) =>
-      Array.isArray(event) &&
-      event[0] === "placement" &&
-      event[1] === candidate.id &&
-      event[2] === createdUser.id
-    ),
-    true
-  );
-});
-
-test("S5 FIFO 1 - sans candidat disponible, NORMAL_OPERATION rattache le membre à root", async () => {
-  const root = { id: "root-user" };
-  const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
-    phase: "NORMAL_OPERATION",
-    root,
-    fifoCandidate: null
-  });
-
-  assertSignupWithoutOtp(result, createdPayload, events, sentEmails);
   assert.equal(createdUser.sponsor_id, root.id);
   assert.equal(result.sponsorAssignment, "root");
-  assert.equal(events.includes("fifo"), true);
+  assert.equal(events.includes("fifo"), false);
   assert.equal(events.includes("root"), true);
   assert.equal(
     events.some((event) =>
@@ -189,6 +167,8 @@ test("S5 FIFO 1 - sans candidat disponible, NORMAL_OPERATION rattache le membre 
     true
   );
 });
+
+
 
 test.after(() => {
   email.sendEmail = originalSendEmail;
