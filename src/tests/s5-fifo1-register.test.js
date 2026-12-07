@@ -45,7 +45,7 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, providedSpons
     events.push("claimPrelaunchInvite");
     return null;
   });
-  replace(authRepository, "findOldestAvailableSponsorForFifo", async (options) => {
+  replace(authRepository, "findOldestAvailableSponsorForGlobalPlacementFifo", async (options) => {
     assert.equal(options.client, client);
     events.push("fifo");
     return fifoCandidate;
@@ -218,7 +218,7 @@ test("S5 FIFO placement - un invité personnel consomme une place et laisse une 
     }
   };
 
-  const candidate = await authRepository.findOldestAvailableSponsorForFifo({ client });
+  const candidate = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client });
 
   assert.equal(candidate.id, "candidate-one-invite");
   assert.equal(candidate.total_referrals, 1);
@@ -246,7 +246,7 @@ test("S5 FIFO placement - deux invités personnels saturent les deux places et e
     }
   };
 
-  const candidate = await authRepository.findOldestAvailableSponsorForFifo({ client });
+  const candidate = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client });
 
   assert.equal(candidate, null);
   assert.equal(candidateSearches, 2);
