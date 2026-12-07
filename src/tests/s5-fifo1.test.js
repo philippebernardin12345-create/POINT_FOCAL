@@ -146,7 +146,7 @@ test("S5 FIFO 1 - choisit le candidat admissible le plus ancien et exclut root/s
     });
 
     await context.client.query("BEGIN");
-    const selected = await authRepository.findOldestAvailableSponsorForFifo({
+    const selected = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({
       client: context.client
     });
     await context.client.query("COMMIT");
@@ -168,7 +168,7 @@ test("S5 FIFO 1 - un invité personnel compte comme une place et le membre reste
     const next = await insertUser(context.client, { createdAt: "2022-01-01T00:00:00Z" });
 
     await context.client.query("BEGIN");
-    const selected = await authRepository.findOldestAvailableSponsorForFifo({ client: context.client });
+    const selected = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client: context.client });
     await context.client.query("COMMIT");
 
     assert.equal(selected.id, candidate.id);
@@ -191,7 +191,7 @@ test("S5 FIFO 1 - deux invités personnels saturent le membre et le FIFO passe a
     const next = await insertUser(context.client, { createdAt: "2022-01-01T00:00:00Z" });
 
     await context.client.query("BEGIN");
-    const selected = await authRepository.findOldestAvailableSponsorForFifo({ client: context.client });
+    const selected = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client: context.client });
     await context.client.query("COMMIT");
 
     assert.equal(selected.id, next.id);
@@ -212,7 +212,7 @@ test("S5 FIFO 1 - renvoie null quand aucun parrain n'est admissible", async () =
     await insertUser(context.client, { status: "suspended" });
 
     await context.client.query("BEGIN");
-    const selected = await authRepository.findOldestAvailableSponsorForFifo({
+    const selected = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({
       client: context.client
     });
     await context.client.query("COMMIT");
@@ -246,7 +246,7 @@ test("S5 FIFO 1 - une course au dernier slot passe au prochain candidat", async 
     await secondClient.query('SET search_path TO "' + context.schemaName + '", public');
 
     await firstClient.query("BEGIN");
-    const firstSelection = await authRepository.findOldestAvailableSponsorForFifo({
+    const firstSelection = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({
       client: firstClient
     });
     assert.equal(firstSelection.id, first.id);
@@ -268,7 +268,7 @@ test("S5 FIFO 1 - une course au dernier slot passe au prochain candidat", async 
       }
     };
     const secondSelectionPromise =
-      authRepository.findOldestAvailableSponsorForFifo({ client: secondRunner });
+      authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client: secondRunner });
 
     await lockQueryStarted;
     await firstClient.query("COMMIT");
