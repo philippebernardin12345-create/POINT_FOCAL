@@ -42,3 +42,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Run FIFO 1 tests
         run: node --test src/tests/s5-fifo1.test.js src/tests/s5-fifo1-register.test.js
+      - name: Run V10.6 placement capacity and migration tests
+        run: node --test src/tests/v106-step1.test.js
