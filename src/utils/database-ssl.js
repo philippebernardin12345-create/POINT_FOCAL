@@ -22,6 +22,14 @@ function stripDatabaseSslUrlParameters(connectionString) {
 }
 
 function buildDatabaseSslOptions(env = process.env) {
+  const testDatabaseUrl = String(env.TEST_DATABASE_URL || "").trim();
+  if (testDatabaseUrl) {
+    const hostname = new URL(testDatabaseUrl).hostname;
+    if (["localhost", "127.0.0.1", "postgres"].includes(hostname)) {
+      return false;
+    }
+  }
+
   const allowUnverifiedTestDatabaseTls =
     env.CI_ALLOW_UNVERIFIED_TEST_DB_TLS === "true" &&
     env.NODE_ENV !== "production" &&

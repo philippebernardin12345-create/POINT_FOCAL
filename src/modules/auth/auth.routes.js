@@ -1,6 +1,6 @@
 const express = require("express");
 const authController = require("./auth.controllers");
-const { authenticate } = require("../../middlewares/auth.middleware");
+const { authenticate, requirePointFocalLink } = require("../../middlewares/auth.middleware");
 const { antifraudMiddleware } = require("../../middlewares/antifraud.middleware");
 const { turnstileMiddleware } = require("../../middlewares/turnstile.middleware");
 const {
@@ -48,6 +48,7 @@ router.get("/me", authenticate, authController.me);
 router.patch(
   "/me/whatsapp-visibility",
   authenticate,
+  requirePointFocalLink,
   authController.updateWhatsappVisibility
 );
 

@@ -24,11 +24,14 @@ const db = require("../config/db");
 const authRepository = require("../modules/auth/auth.repository");
 
 function createPool() {
+  const databaseHost = new URL(process.env.TEST_DATABASE_URL).hostname;
+  const ssl = ["localhost", "127.0.0.1", "postgres"].includes(databaseHost)
+    ? false
+    : { rejectUnauthorized: false };
+
   return new Pool({
     connectionString: process.env.TEST_DATABASE_URL,
-    ssl: {
-      rejectUnauthorized: false
-    },
+    ssl,
     family: 4,
     max: 1
   });
@@ -319,6 +322,58 @@ test("Test 5 - troisième direct refusé", async () => {
     await assert.rejects(
       runtime.assignGlobalSponsor(sponsor.id, child3.id, { client: context.client }),
       /V106_SPONSOR_SLOTS_EXHAUSTED|V106_GLOBAL_SPONSORSHIP_CONFLICT/
+    );
+  } finally {
+    await context.teardown();
+  }
+});
+
+test("S2 FIFO global - un invité personnel laisse une seule place de placement", async () => {
+  const context = await setupDatabase();
+
+  try {
+    const sponsor = await insertUser(context.client);
+    await insertUser(context.client, { sponsor_id: sponsor.id });
+    const firstGlobalPlacement = await insertUser(context.client);
+    const secondGlobalPlacement = await insertUser(context.client);
+
+    const first = await runtime.assignGlobalSponsor(
+      sponsor.id,
+      firstGlobalPlacement.id,
+      { client: context.client }
+    );
+
+    assert.equal(Number(first.slot_no), 1);
+
+    await assert.rejects(
+      runtime.assignGlobalSponsor(
+        sponsor.id,
+        secondGlobalPlacement.id,
+        { client: context.client }
+      ),
+      /V106_SPONSOR_SLOTS_EXHAUSTED/
+    );
+  } finally {
+    await context.teardown();
+  }
+});
+
+test("S2 FIFO global - deux invités personnels saturent les deux places", async () => {
+  const context = await setupDatabase();
+
+  try {
+    const sponsor = await insertUser(context.client);
+    await insertUser(context.client, { sponsor_id: sponsor.id });
+    await insertUser(context.client, { sponsor_id: sponsor.id });
+    const globalPlacement = await insertUser(context.client);
+
+    await assert.rejects(
+      runtime.assignGlobalSponsor(
+        sponsor.id,
+        globalPlacement.id,
+        { client: context.client }
+      ),
+      /V106_SPONSOR_SLOTS_EXHAUSTED/
     );
   } finally {
     await context.teardown();

@@ -11,7 +11,6 @@ const { isValidPassword } = require("../../utils/validators");
 const { hashOtp } = require("../../utils/otp");
 const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 
-const ROOT_INVITATION_CODE = "ABCD1000";
 const PRELAUNCH_INVITE_REQUIRED = false;
 
 function generateOtp() {
@@ -85,7 +84,7 @@ async function register(payload) {
   }
 
   let sponsor = null;
-  let sponsorAssignment = "personal";
+  let sponsorAssignment = "unassigned";
 
   const campaign =
     await authRepository.getActiveCampaign();
@@ -104,6 +103,9 @@ async function register(payload) {
   const isPrelaunchLeader = false;
   const linkActive = false;
 
+  let skipOtpConfirmation = false;
+  let globalPlacementSponsor = null;
+
   const user = await db.withTransaction(async (client) => {
 
     /*
@@ -119,6 +121,11 @@ async function register(payload) {
     if (!runtimeState) {
       throw new Error("V106_RUNTIME_STATE_NOT_CONFIGURED");
     }
+
+    if (!["LEADER_LAUNCH", "NORMAL_OPERATION"].includes(runtimeState.phase)) {
+      throw new Error("INSCRIPTION_PHASE_NOT_OPEN");
+    }
+    skipOtpConfirmation = runtimeState.phase === "NORMAL_OPERATION";
 
     let prelaunchInviteHash = null;
 
@@ -144,7 +151,7 @@ async function register(payload) {
         }
       }
 
-      sponsor = await v106Runtime.resolveRootUser({ client });
+      sponsor = await v106Runtime.resolveRootUser({ client, lock: false });
 
       if (!sponsor) {
         throw new Error("ROOT_USER_NOT_CONFIGURED");
@@ -158,54 +165,15 @@ async function register(payload) {
           { client }
         );
 
-      if (
-        !sponsor &&
-        providedSponsorCode === ROOT_INVITATION_CODE
-      ) {
-        sponsor =
-          await v106Runtime.resolveRootUser({ client });
-
-        if (!sponsor) {
-          throw new Error("ROOT_USER_NOT_CONFIGURED");
-        }
-
-        sponsorAssignment = "root";
-      }
-
-      if (!sponsor) {
+      if (!sponsor || String(sponsor.id) === String(runtimeState.root_user_id)) {
         throw new Error("Code d'invitation invalide.");
       }
 
-      if (
-        providedSponsorCode !== ROOT_INVITATION_CODE &&
-        sponsor.link_active !== true
-      ) {
-        throw new Error(
-          "Ce lien Point Focal n'est pas encore actif."
-        );
+      if (sponsor.link_active !== true) {
+        throw new Error("Ce lien Point Focal n'est pas encore actif.");
       }
-    } else {
-      /*
-        NORMAL_OPERATION :
-        FIFO déterministe, avec verrouillage du candidat
-        dans la transaction.
-      */
-      sponsor =
-        await authRepository.findOldestAvailableSponsorForFifo({
-          client
-        });
 
-      if (sponsor) {
-        sponsorAssignment = "fifo";
-      } else {
-        sponsor = await v106Runtime.resolveRootUser({ client });
-
-        if (!sponsor) {
-          throw new Error("ROOT_USER_NOT_CONFIGURED");
-        }
-
-        sponsorAssignment = "root";
-      }
+      sponsorAssignment = "personal";
     }
 
     const createdUser =
@@ -217,7 +185,8 @@ async function register(payload) {
           passwordHash,
           language,
           status: "pending",
-          sponsorId: sponsor.id,
+          emailConfirmed: skipOtpConfirmation,
+          sponsorId: sponsor?.id ?? null,
           campaignId: campaign.id,
           invitationCode: null,
           isLeader,
@@ -255,7 +224,8 @@ async function register(payload) {
       La relation v106_global_sponsorships sera créée atomiquement
       lors de la confirmation OTP si le candidat devient préleader.
 
-      En NORMAL_OPERATION, le comportement historique est conservé.
+      En NORMAL_OPERATION, le placement global est choisi séparément
+      par le FIFO et ne remplace jamais le parrain structurel.
     */
     const deferRootStructuralSlot =
       runtimeState?.phase === "LEADER_LAUNCH" &&
@@ -263,16 +233,30 @@ async function register(payload) {
       String(sponsor.id) === String(runtimeState.root_user_id);
 
     if (!deferRootStructuralSlot) {
+      /*
+        En NORMAL_OPERATION, le placement global est indépendant
+        du parrain personnel : le FIFO choisit le membre éligible
+        le plus ancien qui possède encore une place.
+        En LEADER_LAUNCH, conserver le rattachement de prélancement.
+      */
+      globalPlacementSponsor = runtimeState.phase === "NORMAL_OPERATION"
+        ? await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client })
+        : sponsor;
+
+      if (!globalPlacementSponsor) {
+        throw new Error("Aucune place disponible dans le FIFO de placement global.");
+      }
+
       const globalSponsorship =
         await v106Runtime.assignGlobalSponsor(
-          sponsor.id,
+          globalPlacementSponsor.id,
           createdUser.id,
           { client }
         );
 
       if (!globalSponsorship) {
         throw new Error(
-          "Impossible d'enregistrer le parrainage global V10.6."
+          "Impossible d'enregistrer le placement global V10.6."
         );
       }
     }
@@ -280,51 +264,68 @@ async function register(payload) {
     return createdUser;
   });
 
-  const otp = generateOtp();
-
-  const otpExpiresAt =
-    new Date(
-      Date.now() + 15 * 60 * 1000
-    );
-
-  await authRepository.saveEmailOtp(
-    user.id,
-    hashOtp(otp, process.env.JWT_SECRET),
-    otpExpiresAt
-  );
-
-  let otpEmailSent = true;
-  try {
-    await sendEmail({
-      to: user.email,
-      subject: "Code de confirmation Point Focal",
-      html: `
-        <h2>Bienvenue sur Point Focal</h2>
-        <p>Votre code de confirmation est :</p>
-        <h1 style="letter-spacing:4px;">${otp}</h1>
-        <p>Ce code expire dans 15 minutes.</p>
-        <p>Retournez sur Point Focal et saisissez ce code pour activer votre compte.</p>
-      `
-    });
-  } catch (error) {
-    otpEmailSent = false;
-    console.error("[auth] Brevo did not accept the confirmation email:", error.code || error.message);
-  }
-
   let assignmentMessage =
     "Votre parrain personnel a été enregistré.";
 
-  if (sponsorAssignment === "fifo") {
-    assignmentMessage =
-      "Un parrain disponible vous a été attribué automatiquement.";
+  if (sponsorAssignment === "unassigned") {
+    assignmentMessage = "Votre inscription a été enregistrée sans code de parrainage.";
   }
 
   if (sponsorAssignment === "root") {
     assignmentMessage =
-      "Votre compte a été rattaché à la racine Point Focal.";
+      "Votre parrain structurel est la racine Point Focal.";
   }
 
-  // Notification interne de bienvenue, créée après la création réussie du compte.
+  // Pendant LEADER_LAUNCH, conserver l'OTP historique.
+  // Après le prélancement (NORMAL_OPERATION), l'adresse est confirmée à l'inscription.
+  if (!skipOtpConfirmation) {
+    const otp = generateOtp();
+    const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    await authRepository.saveEmailOtp(
+      user.id,
+      hashOtp(otp, process.env.JWT_SECRET),
+      otpExpiresAt
+    );
+
+    let otpEmailSent = true;
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: "Code de confirmation Point Focal",
+        html: `
+          <h2>Bienvenue sur Point Focal</h2>
+          <p>Votre code de confirmation est :</p>
+          <h1 style="letter-spacing:4px;">${otp}</h1>
+          <p>Ce code expire dans 15 minutes.</p>
+          <p>Retournez sur Point Focal et saisissez-le pour confirmer votre adresse.</p>
+        `
+      });
+    } catch (error) {
+      otpEmailSent = false;
+      console.error("[auth] Brevo did not accept the confirmation email:", error.code || error.message);
+    }
+
+    try {
+      await notificationsService.notifyRegistration(user.id);
+    } catch (error) {
+      console.error("[notifications] Notification d'inscription non bloquante :", error.message);
+    }
+
+    return {
+      user,
+      sponsorAssignment,
+      globalPlacementSponsorId: globalPlacementSponsor?.id || null,
+      emailConfirmationRequired: true,
+      otpEmailSent,
+      message: otpEmailSent
+        ? `Inscription réussie. ${assignmentMessage} Vérifiez votre e-mail pour confirmer votre adresse.`
+        : `Compte créé. ${assignmentMessage} L’e-mail OTP n’a pas pu être transmis. Utilisez « Renvoyer le code OTP ».`
+    };
+  }
+
+  // En NORMAL_OPERATION, aucun OTP n'est généré ni envoyé.
+  // Le compte reste pending et sans lien personnel : aucun accès au tableau de bord.
   try {
     await notificationsService.notifyRegistration(user.id);
   } catch (error) {
@@ -334,10 +335,9 @@ async function register(payload) {
   return {
     user,
     sponsorAssignment,
-    otpEmailSent,
-    message: otpEmailSent
-      ? `Inscription réussie. ${assignmentMessage} Le code OTP a été remis au service d’envoi. Vérifiez aussi les courriers indésirables et Promotions.`
-      : `Compte créé. ${assignmentMessage} L’e-mail contenant le code n’a pas pu être transmis. Ouvrez la page de confirmation et utilisez « Renvoyer le code OTP ».`
+    globalPlacementSponsorId: globalPlacementSponsor?.id || null,
+    emailConfirmationRequired: false,
+    message: `Compte créé sans confirmation OTP. ${assignmentMessage} Le placement global est effectué séparément par le FIFO. Connectez-vous pour poursuivre l'activation. Le tableau de bord sera accessible après attribution de votre lien personnel Point Focal.`
   };
 }
 async function createPrelaunchInvite(userId) {

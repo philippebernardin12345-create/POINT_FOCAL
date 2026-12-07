@@ -8,20 +8,23 @@ const email = require("../config/email");
 const notificationsService = require("../modules/notifications/notifications.service");
 
 const originalSendEmail = email.sendEmail;
-email.sendEmail = async () => ({ accepted: true });
+const sentEmails = [];
+email.sendEmail = async (payload) => { sentEmails.push(payload); return { accepted: true }; };
 
 const authService = require("../modules/auth/auth.service");
 
-async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInviteToken }, callback) {
+async function withRegistrationStubs({ phase, root, fifoCandidate, providedSponsorCode, personalSponsor }, callback) {
+  sentEmails.length = 0;
   const client = { transactionClient: true };
   const runtimeState = {
     phase,
     root_user_id: root.id,
-    leader_count: 0,
+    leader_count: phase === "NORMAL_OPERATION" ? 50 : 0,
     leader_threshold: 50
   };
   const events = [];
-  const createdUser = { id: "created-user", is_leader: false };
+  const createdUser = { id: "created-user", email: "new-user@example.com", is_leader: false };
+  let createdPayload = null;
   const originals = [];
 
   function replace(target, key, value) {
@@ -31,25 +34,25 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInvi
 
   replace(authRepository, "findUserByEmail", async () => null);
   replace(authRepository, "getActiveCampaign", async () => ({ id: "campaign-1" }));
-  replace(authRepository, "findUserByInvitationCode", async () => null);
-  replace(authRepository, "findAvailablePrelaunchInvite", async (tokenHash, options) => {
-    assert.equal(options.client, client);
+  replace(authRepository, "findUserByInvitationCode", async (code) =>
+    code === providedSponsorCode ? personalSponsor : null
+  );
+  replace(authRepository, "findAvailablePrelaunchInvite", async () => {
     events.push("findPrelaunchInvite");
-    return /^[a-f0-9]{64}$/.test(tokenHash) ? { id: "invite-1" } : null;
+    return null;
   });
-  replace(authRepository, "claimPrelaunchInvite", async (tokenHash, userId, options) => {
-    assert.equal(options.client, client);
-    assert.equal(userId, createdUser.id);
+  replace(authRepository, "claimPrelaunchInvite", async () => {
     events.push("claimPrelaunchInvite");
-    return { id: "invite-1" };
+    return null;
   });
-  replace(authRepository, "findOldestAvailableSponsorForFifo", async (options) => {
+  replace(authRepository, "findOldestAvailableSponsorForGlobalPlacementFifo", async (options) => {
     assert.equal(options.client, client);
     events.push("fifo");
     return fifoCandidate;
   });
   replace(authRepository, "createUser", async (payload, options) => {
     assert.equal(options.client, client);
+    createdPayload = payload;
     createdUser.sponsor_id = payload.sponsorId;
     events.push("createUser");
     return createdUser;
@@ -91,14 +94,15 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInvi
   try {
     const result = await authService.register({
       email: "new-user@example.com",
+      invitationCode: providedSponsorCode,
       whatsapp: "+243000000000",
-      password: "test-password",
-      confirmPassword: "test-password",
-      prelaunchInviteToken
+      countryCode: "CD",
+      password: "test-password-123",
+      confirmPassword: "test-password-123"
     });
-    return { result, events, createdUser };
+    return { result, events, createdUser, createdPayload, sentEmails };
   } catch (error) {
-    return { error, events, createdUser };
+    return { error, events, createdUser, createdPayload, sentEmails };
   } finally {
     for (const [target, key, original] of originals.reverse()) {
       target[key] = original;
@@ -106,66 +110,56 @@ async function withRegistrationStubs({ phase, root, fifoCandidate, prelaunchInvi
   }
 }
 
-test("S5 FIFO 1 - une inscription invitée en LEADER_LAUNCH va à root, sans FIFO", async () => {
+function assertSignupWithoutOtp(result, createdPayload, events, sentEmails) {
+  assert.equal(result.emailConfirmationRequired, false);
+  assert.match(result.message, /sans confirmation OTP/i);
+  assert.equal(createdPayload.emailConfirmed, true);
+  assert.equal(createdPayload.status, "pending");
+  assert.equal(createdPayload.invitationCode, null);
+  assert.equal(createdPayload.linkActive, false);
+  assert.equal(events.includes("saveOtp"), false);
+  assert.equal(sentEmails.length, 0);
+}
+
+test("S5 FIFO 1 - pendant LEADER_LAUNCH, l'OTP historique est conservé et le slot root est différé", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
-  const { result, events, createdUser } = await withRegistrationStubs({
+  const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
     phase: "LEADER_LAUNCH",
     root,
-    fifoCandidate: candidate,
-    prelaunchInviteToken: "valid-invite-token"
+    fifoCandidate: candidate
   });
 
+  assert.equal(result.emailConfirmationRequired, true);
+  assert.equal(result.otpEmailSent, true);
+  assert.equal(createdPayload.emailConfirmed, false);
+  assert.equal(events.includes("saveOtp"), true);
+  assert.equal(sentEmails.length, 1);
   assert.equal(createdUser.sponsor_id, root.id);
   assert.equal(result.sponsorAssignment, "root");
-  assert.ok(events.indexOf("notifyRegistration") > events.indexOf("saveOtp"));
   assert.equal(events.includes("fifo"), false);
+  assert.equal(events.includes("notifyRegistration"), true);
+  assert.equal(events.includes("rollback"), false);
   assert.equal(
     events.some((event) => Array.isArray(event) && event[0] === "placement"),
     false
   );
 });
 
-test("S5 FIFO 1 - une inscription non invitée est refusée pendant LEADER_LAUNCH", async () => {
+test("S5 - en NORMAL_OPERATION, sans code, aucun parrain personnel et le placement global passe par le FIFO", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
-  const { error, events } = await withRegistrationStubs({
-    phase: "LEADER_LAUNCH",
-    root,
-    fifoCandidate: candidate
-  });
-
-  assert.match(error.message, /invitation/i);
-  assert.equal(events.includes("createUser"), false);
-  assert.equal(events.includes("notifyRegistration"), false);
-  assert.equal(events.includes("fifo"), false);
-  assert.equal(events.includes("rollback"), true);
-});
-
-test("S5 FIFO 1 - un code d'invitation valable est consommé avec l'inscription", async () => {
-  const root = { id: "root-user" };
-  const { result, events } = await withRegistrationStubs({
-    phase: "LEADER_LAUNCH",
-    root,
-    fifoCandidate: null,
-    prelaunchInviteToken: "valid-invite-token"
-  });
-
-  assert.equal(result.sponsorAssignment, "root");
-  assert.equal(events.includes("claimPrelaunchInvite"), true);
-});
-
-test("S5 FIFO 1 - en NORMAL_OPERATION le parrain FIFO devient sponsor personnel et structurel", async () => {
-  const root = { id: "root-user" };
-  const candidate = { id: "fifo-candidate" };
-  const { result, events, createdUser } = await withRegistrationStubs({
+  const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
     phase: "NORMAL_OPERATION",
     root,
     fifoCandidate: candidate
   });
 
-  assert.equal(createdUser.sponsor_id, candidate.id);
-  assert.equal(result.sponsorAssignment, "fifo");
+  assertSignupWithoutOtp(result, createdPayload, events, sentEmails);
+  assert.equal(createdUser.sponsor_id, null);
+  assert.equal(result.sponsorAssignment, "unassigned");
+  assert.equal(events.includes("fifo"), true);
+  assert.equal(events.includes("root"), false);
   assert.equal(
     events.some((event) =>
       Array.isArray(event) &&
@@ -175,29 +169,102 @@ test("S5 FIFO 1 - en NORMAL_OPERATION le parrain FIFO devient sponsor personnel 
     ),
     true
   );
+  assert.equal(createdUser.sponsor_id, null);
+  assert.equal(result.globalPlacementSponsorId, candidate.id);
 });
 
-test("S5 FIFO 1 - sans candidat disponible, NORMAL_OPERATION retombe sur root", async () => {
-  const root = { id: "root-user" };
-  const { result, events, createdUser } = await withRegistrationStubs({
+
+
+test("S5 - le code de la racine est refusé après le prélancement", async () => {
+  const root = { id: "root-user", link_active: true };
+  const { error, events, createdPayload } = await withRegistrationStubs({
     phase: "NORMAL_OPERATION",
     root,
-    fifoCandidate: null
+    providedSponsorCode: "ABCD1000",
+    personalSponsor: root
   });
 
-  assert.equal(createdUser.sponsor_id, root.id);
-  assert.equal(result.sponsorAssignment, "root");
-  assert.equal(events.includes("fifo"), true);
-  assert.equal(events.includes("root"), true);
+  assert.match(error.message, /code d'invitation invalide/i);
+  assert.equal(createdPayload, null);
+  assert.equal(events.includes("rollback"), true);
+});
+
+test("S5 - avec un code valide, le sponsor réel reste sponsor_id tandis que le FIFO choisit le placement global", async () => {
+  const root = { id: "root-user" };
+  const personalSponsor = { id: "real-sponsor", link_active: true };
+  const fifoCandidate = { id: "global-fifo-candidate" };
+  const { result, events, createdUser, createdPayload } = await withRegistrationStubs({
+    phase: "NORMAL_OPERATION",
+    root,
+    fifoCandidate,
+    providedSponsorCode: "REAL123",
+    personalSponsor
+  });
+
+  assert.equal(createdPayload.sponsorId, personalSponsor.id);
+  assert.equal(createdUser.sponsor_id, personalSponsor.id);
+  assert.equal(result.sponsorAssignment, "personal");
+  assert.equal(result.globalPlacementSponsorId, fifoCandidate.id);
   assert.equal(
     events.some((event) =>
       Array.isArray(event) &&
       event[0] === "placement" &&
-      event[1] === root.id &&
+      event[1] === fifoCandidate.id &&
       event[2] === createdUser.id
     ),
     true
   );
+});
+
+test("S5 FIFO placement - un invité personnel consomme une place et laisse une place FIFO", async () => {
+  const queries = [];
+  const client = {
+    async query(sql, params) {
+      queries.push({ sql, params });
+      if (sql.includes("SELECT u.id")) return { rows: [{ id: "candidate-one-invite" }] };
+      if (sql.includes("SELECT\n          id,\n          email")) {
+        return { rows: [{ id: "candidate-one-invite", email: "one@example.com" }] };
+      }
+      if (sql.includes("SELECT COUNT(*)::int AS total_referrals")) {
+        return { rows: [{ total_referrals: 1 }] };
+      }
+      throw new Error("Unexpected FIFO query");
+    }
+  };
+
+  const candidate = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client });
+
+  assert.equal(candidate.id, "candidate-one-invite");
+  assert.equal(candidate.total_referrals, 1);
+  assert.match(queries[0].sql, /UNION[\s\S]*invited\.sponsor_id = u\.id/);
+  assert.match(queries[2].sql, /invited\.sponsor_id = \$1/);
+});
+
+test("S5 FIFO placement - deux invités personnels saturent les deux places et excluent du FIFO", async () => {
+  const queries = [];
+  let candidateSearches = 0;
+  const client = {
+    async query(sql) {
+      queries.push(sql);
+      if (sql.includes("SELECT u.id")) {
+        candidateSearches += 1;
+        return { rows: candidateSearches === 1 ? [{ id: "candidate-two-invites" }] : [] };
+      }
+      if (sql.includes("SELECT\n          id,\n          email")) {
+        return { rows: [{ id: "candidate-two-invites", email: "two@example.com" }] };
+      }
+      if (sql.includes("SELECT COUNT(*)::int AS total_referrals")) {
+        return { rows: [{ total_referrals: 2 }] };
+      }
+      throw new Error("Unexpected FIFO query");
+    }
+  };
+
+  const candidate = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client });
+
+  assert.equal(candidate, null);
+  assert.equal(candidateSearches, 2);
+  assert.match(queries[0], /invited\.sponsor_id = u\.id/);
 });
 
 test.after(() => {

@@ -36,6 +36,7 @@ async function resolveRootUser(options = {}) {
   const execute = options.client
     ? async (callback) => callback(options.client)
     : db.withTransaction;
+  const lockClause = options.lock === false ? "" : "FOR UPDATE";
 
   return execute(async (runner) => {
     const stateResult = await runQuery(
@@ -44,7 +45,7 @@ async function resolveRootUser(options = {}) {
       SELECT root_user_id
       FROM v106_runtime_state
       WHERE singleton_id = true
-      FOR UPDATE
+      ${lockClause}
       `,
       []
     );

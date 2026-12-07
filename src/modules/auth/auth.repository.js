@@ -112,7 +112,7 @@ async function createUser(user, options = {}) {
       $10,
       $11,
       $12,
-      false
+      $13
     )
     RETURNING
       id,
@@ -143,7 +143,8 @@ async function createUser(user, options = {}) {
       user.invitationCode,
       user.isLeader === true,
       user.isPrelaunchLeader === true,
-      user.linkActive === true
+      user.linkActive === true,
+      user.emailConfirmed === true
     ]
   );
 
@@ -322,7 +323,7 @@ async function countPrelaunchLeaders() {
   return result.rows[0]?.total || 0;
 }
 
-async function findOldestAvailableSponsorForFifo(options = {}) {
+async function findOldestAvailableSponsorForGlobalPlacementFifo(options = {}) {
   const client = options.client;
   const runner = client || db;
   const excludedIds = [];
@@ -343,8 +344,15 @@ async function findOldestAvailableSponsorForFifo(options = {}) {
           AND NOT (u.id = ANY($1::uuid[]))
           AND (
             SELECT COUNT(*)
-            FROM v106_global_sponsorships gs
-            WHERE gs.sponsor_user_id = u.id
+            FROM (
+              SELECT gs.child_user_id AS child_id
+              FROM v106_global_sponsorships gs
+              WHERE gs.sponsor_user_id = u.id
+              UNION
+              SELECT invited.id AS child_id
+              FROM users invited
+              WHERE invited.sponsor_id = u.id
+            ) AS direct_children
           ) < 2
         ORDER BY u.created_at ASC, u.id ASC
         LIMIT 1
@@ -388,8 +396,15 @@ async function findOldestAvailableSponsorForFifo(options = {}) {
     const capacityResult = await runner.query(
       `
         SELECT COUNT(*)::int AS total_referrals
-        FROM v106_global_sponsorships
-        WHERE sponsor_user_id = $1
+        FROM (
+          SELECT gs.child_user_id AS child_id
+          FROM v106_global_sponsorships gs
+          WHERE gs.sponsor_user_id = $1
+          UNION
+          SELECT invited.id AS child_id
+          FROM users invited
+          WHERE invited.sponsor_id = $1
+        ) AS direct_children
       `,
       [candidateId]
     );
@@ -605,7 +620,8 @@ module.exports = {
   promoteConfirmedRootSponsoredLeader,
   countRootLeaders,
   countPrelaunchLeaders,
-  findOldestAvailableSponsorForFifo,
+  findOldestAvailableSponsorForGlobalPlacementFifo,
+  findOldestAvailableSponsorForFifo: findOldestAvailableSponsorForGlobalPlacementFifo,
 
   activatePrelaunchLeadersIfLimitReached,
   savePasswordResetToken,

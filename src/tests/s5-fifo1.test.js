@@ -13,9 +13,13 @@ const { Pool } = require("pg");
 const authRepository = require("../modules/auth/auth.repository");
 
 async function setupDatabase() {
+  const databaseHost = new URL(process.env.TEST_DATABASE_URL).hostname;
+  const ssl = ["localhost", "127.0.0.1", "postgres"].includes(databaseHost)
+    ? false
+    : { rejectUnauthorized: false };
   const pool = new Pool({
     connectionString: process.env.TEST_DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
+    ssl,
     family: 4
   });
   const client = await pool.connect();
@@ -27,6 +31,7 @@ async function setupDatabase() {
     CREATE TABLE users (
       id uuid PRIMARY KEY,
       email text NOT NULL,
+      sponsor_id uuid NULL,
       invitation_code text,
       link_active boolean NOT NULL DEFAULT false,
       email_confirmed boolean NOT NULL DEFAULT false,
@@ -67,6 +72,7 @@ async function insertUser(client, overrides = {}) {
     id: crypto.randomUUID(),
     email: crypto.randomUUID() + "@example.com",
     invitationCode: null,
+    sponsorId: null,
     linkActive: true,
     emailConfirmed: true,
     status: "active",
@@ -76,11 +82,12 @@ async function insertUser(client, overrides = {}) {
 
   await client.query(
     `INSERT INTO users (
-       id, email, invitation_code, link_active, email_confirmed, status, created_at
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+       id, email, sponsor_id, invitation_code, link_active, email_confirmed, status, created_at
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
       user.id,
       user.email,
+      user.sponsorId,
       user.invitationCode,
       user.linkActive,
       user.emailConfirmed,
@@ -143,12 +150,56 @@ test("S5 FIFO 1 - choisit le candidat admissible le plus ancien et exclut root/s
     });
 
     await context.client.query("BEGIN");
-    const selected = await authRepository.findOldestAvailableSponsorForFifo({
+    const selected = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({
       client: context.client
     });
     await context.client.query("COMMIT");
 
     assert.equal(selected.id, oldest.id);
+  } finally {
+    await context.teardown();
+  }
+});
+
+test("S5 FIFO 1 - un invité personnel compte comme une place et le membre reste admissible", async () => {
+  const context = await setupDatabase();
+
+  try {
+    const root = await insertUser(context.client, { createdAt: "2020-01-01T00:00:00Z" });
+    await setRoot(context.client, root.id);
+    const candidate = await insertUser(context.client, { createdAt: "2021-01-01T00:00:00Z" });
+    await insertUser(context.client, { sponsorId: candidate.id });
+    const next = await insertUser(context.client, { createdAt: "2022-01-01T00:00:00Z" });
+
+    await context.client.query("BEGIN");
+    const selected = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client: context.client });
+    await context.client.query("COMMIT");
+
+    assert.equal(selected.id, candidate.id);
+    assert.equal(selected.total_referrals, 1);
+    assert.notEqual(selected.id, next.id);
+  } finally {
+    await context.teardown();
+  }
+});
+
+test("S5 FIFO 1 - deux invités personnels saturent le membre et le FIFO passe au suivant", async () => {
+  const context = await setupDatabase();
+
+  try {
+    const root = await insertUser(context.client, { createdAt: "2020-01-01T00:00:00Z" });
+    await setRoot(context.client, root.id);
+    const full = await insertUser(context.client, { createdAt: "2021-01-01T00:00:00Z" });
+    await insertUser(context.client, { sponsorId: full.id });
+    await insertUser(context.client, { sponsorId: full.id });
+    const next = await insertUser(context.client, { createdAt: "2022-01-01T00:00:00Z" });
+
+    await context.client.query("BEGIN");
+    const selected = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client: context.client });
+    await context.client.query("COMMIT");
+
+    assert.equal(selected.id, next.id);
+    assert.equal(selected.total_referrals, 0);
   } finally {
     await context.teardown();
   }
@@ -165,7 +216,7 @@ test("S5 FIFO 1 - renvoie null quand aucun parrain n'est admissible", async () =
     await insertUser(context.client, { status: "suspended" });
 
     await context.client.query("BEGIN");
-    const selected = await authRepository.findOldestAvailableSponsorForFifo({
+    const selected = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({
       client: context.client
     });
     await context.client.query("COMMIT");
@@ -199,7 +250,7 @@ test("S5 FIFO 1 - une course au dernier slot passe au prochain candidat", async 
     await secondClient.query('SET search_path TO "' + context.schemaName + '", public');
 
     await firstClient.query("BEGIN");
-    const firstSelection = await authRepository.findOldestAvailableSponsorForFifo({
+    const firstSelection = await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({
       client: firstClient
     });
     assert.equal(firstSelection.id, first.id);
@@ -221,7 +272,7 @@ test("S5 FIFO 1 - une course au dernier slot passe au prochain candidat", async 
       }
     };
     const secondSelectionPromise =
-      authRepository.findOldestAvailableSponsorForFifo({ client: secondRunner });
+      authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client: secondRunner });
 
     await lockQueryStarted;
     await firstClient.query("COMMIT");
