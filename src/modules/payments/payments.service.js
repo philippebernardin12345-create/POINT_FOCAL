@@ -1,6 +1,7 @@
 const repository = require("./payments.repository");
 const opportunityService = require("../opportunities/opportunities.service");
 const { withTransaction } = require("../../config/db");
+const { confirmMatrixLinkHandoff } = require("./matrix-link-handoff");
 const { generateUniqueInvitationCodes } = require("../../utils/codeGenerator");
 
 const {
@@ -890,6 +891,8 @@ async function autoTrigger(
         "Impossible de générer le code d’invitation unique."
       );
     }
+
+    await confirmMatrixLinkHandoff(userId, business.slug);
 
     const activatedUser =
       await repository.activatePointFocalLink(
