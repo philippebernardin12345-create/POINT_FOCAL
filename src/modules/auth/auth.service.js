@@ -271,7 +271,7 @@ async function register(payload) {
         En LEADER_LAUNCH, conserver le rattachement de prélancement.
       */
       globalPlacementSponsor = runtimeState.phase === "NORMAL_OPERATION"
-        ? await authRepository.findOldestAvailableSponsorForFifo({ client })
+        ? await authRepository.findOldestAvailableSponsorForGlobalPlacementFifo({ client })
         : sponsor;
 
       if (!globalPlacementSponsor) {
