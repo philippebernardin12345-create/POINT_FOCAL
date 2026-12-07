@@ -275,9 +275,13 @@ test("S3 PostgreSQL - concurrence capacité jumelée et durée du verrou transac
   // Cette comparaison est faite avant le premier CREATE/DROP de schéma.
   assertTestDatabaseIsDistinct();
 
+  const databaseHost = new URL(process.env.TEST_DATABASE_URL).hostname;
+  const ssl = ["localhost", "127.0.0.1", "postgres"].includes(databaseHost)
+    ? false
+    : { rejectUnauthorized: false };
   const pool = new Pool({
     connectionString: process.env.TEST_DATABASE_URL,
-    ssl: { rejectUnauthorized: false },
+    ssl,
     family: 4,
     max: 6
   });
