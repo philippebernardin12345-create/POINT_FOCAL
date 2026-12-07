@@ -143,7 +143,7 @@ test("S5 FIFO 1 - pendant LEADER_LAUNCH, l'OTP historique est conservé et le sl
   );
 });
 
-test("S5 - en NORMAL_OPERATION, sans code, le nouveau membre est rattaché à root sans appeler le FIFO", async () => {
+test("S5 - en NORMAL_OPERATION, le parrain structurel reste root et le placement global passe par le FIFO", async () => {
   const root = { id: "root-user" };
   const candidate = { id: "fifo-candidate" };
   const { result, events, createdUser, createdPayload, sentEmails } = await withRegistrationStubs({
@@ -155,17 +155,19 @@ test("S5 - en NORMAL_OPERATION, sans code, le nouveau membre est rattaché à ro
   assertSignupWithoutOtp(result, createdPayload, events, sentEmails);
   assert.equal(createdUser.sponsor_id, root.id);
   assert.equal(result.sponsorAssignment, "root");
-  assert.equal(events.includes("fifo"), false);
+  assert.equal(events.includes("fifo"), true);
   assert.equal(events.includes("root"), true);
   assert.equal(
     events.some((event) =>
       Array.isArray(event) &&
       event[0] === "placement" &&
-      event[1] === root.id &&
+      event[1] === candidate.id &&
       event[2] === createdUser.id
     ),
     true
   );
+  assert.equal(createdUser.sponsor_id, root.id);
+  assert.equal(result.globalPlacementSponsorId, candidate.id);
 });
 
 
