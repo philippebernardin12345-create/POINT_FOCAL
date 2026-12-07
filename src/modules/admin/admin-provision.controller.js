@@ -1,4 +1,5 @@
 const db = require("../../config/db");
+const { compileBusinessLinkFormat } = require("../payments/business-link-format");
 
 const TYPES = ["adresse_hash", "smart_contract", "dapp"];
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -94,13 +95,12 @@ function parseFields(body) {
 
   if (has(body, "format_lien")) {
     const value = cleanText(body.format_lien);
-    if (
-      value &&
-      (!value.startsWith("https://") || !value.includes("{code}"))
-    ) {
-      throw badRequest(
-        "Format du lien invalide : il doit commencer par https:// et contenir {code}."
-      );
+    if (value) {
+      try {
+        compileBusinessLinkFormat(value);
+      } catch (error) {
+        throw badRequest(error.message);
+      }
     }
     fields.format_lien = value || null;
   }
