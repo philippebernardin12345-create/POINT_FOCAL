@@ -93,7 +93,9 @@ async function updateWhatsappVisibility(req, res) {
 
 async function me(req, res) {
   try {
-    const result = await authService.me(req.user.id);
+    const result = await authService.me(req.user.id, {
+      includeRegisteredUserCount: req.query.includeRegisteredUserCount === "1"
+    });
     return response.success(res, result, "Utilisateur connecté", 200);
   } catch (err) {
     console.error("========== ME ERROR ==========");

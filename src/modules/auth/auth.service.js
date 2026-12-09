@@ -683,7 +683,7 @@ async function confirmOtp(payload) {
   return result;
 }
 
-async function me(userId) {
+async function me(userId, { includeRegisteredUserCount = false } = {}) {
   if (!userId) {
     throw new Error(
       "Utilisateur non authentifié."
@@ -705,7 +705,15 @@ async function me(userId) {
     ? await authRepository.findUserById(user.sponsor_id)
     : null;
 
+  const registeredUserCount = includeRegisteredUserCount
+    ? await authRepository.countRegisteredUsers().catch(error => {
+        console.error("Unable to count registered users:", error);
+        return null;
+      })
+    : undefined;
+
   return {
+    registeredUserCount,
     id: user.id,
     email: user.email,
     whatsapp: user.whatsapp,

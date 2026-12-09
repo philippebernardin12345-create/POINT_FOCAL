@@ -605,7 +605,13 @@ async function updateWhatsappVisibility(userId, visible) {
   return result.rows[0] || null;
 }
 
+async function countRegisteredUsers() {
+  const result = await db.query("SELECT COUNT(*)::int AS total FROM users");
+  return result.rows[0].total;
+}
+
 module.exports = {
+  countRegisteredUsers,
   findUserByEmail,
   findUserById,
   findUserByInvitationCode,
