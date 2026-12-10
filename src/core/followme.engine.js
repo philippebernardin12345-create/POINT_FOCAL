@@ -472,6 +472,13 @@ async function getAvailableLink(opportunityId, excludeUserId = null) {
     JOIN users u ON u.id = uo.user_id
     WHERE uo.opportunity_id = $1
       AND uo.status = 'active'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM opportunity_inactivity_confirmations oic
+        WHERE oic.user_id = uo.user_id
+          AND oic.opportunity_id = uo.opportunity_id
+          AND oic.state = 'confirmed'
+      )
   `;
 
   const params = [opportunityId];
