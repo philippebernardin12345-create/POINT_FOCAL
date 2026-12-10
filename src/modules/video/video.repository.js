@@ -105,7 +105,7 @@ async function resetVideoWatch(userId) {
   );
 }
 
-// Le retour a eu lieu après les 200 s requises : on verrouille la
+// Le retour a eu lieu après le délai requis : on verrouille la
 // confirmation (COALESCE préserve une valeur déjà posée).
 async function confirmVideoReturn(userId) {
   await ensureSchema();

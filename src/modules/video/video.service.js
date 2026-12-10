@@ -1,8 +1,6 @@
 const videoRepository = require("./video.repository");
 
-const VIDEO_REQUIRED_SECONDS = 200;
-// Les comptes déjà validés à 180 s restent valides.
-const VIDEO_LEGACY_MIN_SECONDS = 180;
+const VIDEO_REQUIRED_SECONDS = 180;
 
 async function loadOrCreateSession(userId) {
   let session = await videoRepository.findVideoStateByUserId(userId);
@@ -50,8 +48,8 @@ async function startVideo(userId) {
  * La valeur envoyée par le navigateur (watchedSeconds) est totalement
  * ignorée. La vidéo n'est validée que si :
  *   1. l'utilisateur a cliqué sur YouTube (watch_started_at),
- *   2. le serveur a confirmé son retour après 200 s (return_confirmed_at),
- *   3. le temps écoulé dépasse 200 s.
+ *   2. le serveur a confirmé son retour après 180 s (return_confirmed_at),
+ *   3. le temps écoulé atteint au moins 180 s.
  */
 async function updateProgress(userId) {
   const session = await loadOrCreateSession(userId);
@@ -107,13 +105,13 @@ async function confirmReturn(userId) {
     return { reset: true, remainingSeconds: VIDEO_REQUIRED_SECONDS };
   }
 
-  // Retour avant les 200 s : on annule et on demande de recommencer.
+  // Retour avant les 180 s : on annule et on demande de recommencer.
   if (computeRemainingSeconds(session) > 0) {
     await videoRepository.resetVideoWatch(userId);
     return { reset: true, remainingSeconds: VIDEO_REQUIRED_SECONDS };
   }
 
-  // Retour après les 200 s : on confirme côté serveur.
+  // Retour après les 180 s : on confirme côté serveur.
   await videoRepository.confirmVideoReturn(userId);
   return { reset: false, remainingSeconds: 0 };
 }
@@ -124,7 +122,7 @@ async function isVideoCompleted(userId) {
   return Boolean(
     session &&
     session.is_completed === true &&
-    Number(session.watched_seconds) >= VIDEO_LEGACY_MIN_SECONDS
+    Number(session.watched_seconds) >= VIDEO_REQUIRED_SECONDS
   );
 }
 

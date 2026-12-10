@@ -35,7 +35,7 @@ const opportunityService = {
   }
 };
 
-const videoService = { completed: false, isVideoCompleted: async () => videoService.completed };
+const videoService = { VIDEO_REQUIRED_SECONDS: 180, completed: false, isVideoCompleted: async () => videoService.completed };
 const opportunityEngine = {
   opportunity: null,
   getEntryOpportunity: async () => opportunityEngine.opportunity
@@ -94,7 +94,7 @@ test("assignment still requires video when an active link has no invitation code
 
   await assert.rejects(
     victoryService.assignVictoryLink("user-1"),
-    /vidéo obligatoire de 200 secondes/
+    /vidéo obligatoire de 180 secondes/
   );
   assert.equal(repository.writes, 0);
 });
@@ -110,7 +110,7 @@ test("assignment still requires video when the invitation code exists but the li
 
   await assert.rejects(
     victoryService.assignVictoryLink("user-1"),
-    /vidéo obligatoire de 200 secondes/
+    /vidéo obligatoire de 180 secondes/
   );
   assert.equal(repository.writes, 0);
 });
@@ -146,7 +146,7 @@ test("personal-link endpoint rejects incomplete video before any registration or
       "user-1",
       "https://victoryautomatic.com/user/register/member"
     ),
-    /vidéo obligatoire de 200 secondes/
+    /vidéo obligatoire de 180 secondes/
   );
   assert.equal(repository.writes, 0);
 });
@@ -176,14 +176,18 @@ test("personal-link endpoint skips video only for an existing active Point Focal
   assert.equal(repository.writes, 2);
 });
 
-test("video service accepts previously completed sessions from 180 seconds", async () => {
+test("video service enforces the 180-second boundary and preserves completed sessions", async () => {
   const servicePath = require.resolve("../modules/video/video.service");
   const repositoryPath = require.resolve("../modules/video/video.repository");
   const previousService = require.cache[servicePath];
   const previousRepository = require.cache[repositoryPath];
   let state = { is_completed: true, watched_seconds: 180 };
+  let resets = 0;
+  let confirmations = 0;
   const videoRepository = {
-    findVideoStateByUserId: async () => state
+    findVideoStateByUserId: async () => state,
+    resetVideoWatch: async () => { resets += 1; },
+    confirmVideoReturn: async () => { confirmations += 1; }
   };
 
   try {
@@ -198,6 +202,15 @@ test("video service accepts previously completed sessions from 180 seconds", asy
     assert.equal(await actualVideoService.isVideoCompleted("user-1"), false);
     state = null;
     assert.equal(await actualVideoService.isVideoCompleted("user-1"), false);
+
+    state = { is_completed: false, watch_started_at: new Date(), watch_elapsed: 179 };
+    assert.deepEqual(await actualVideoService.confirmReturn("user-1"), { reset: true, remainingSeconds: 180 });
+    assert.equal(resets, 1);
+    assert.equal(confirmations, 0);
+
+    state.watch_elapsed = 180;
+    assert.deepEqual(await actualVideoService.confirmReturn("user-1"), { reset: false, remainingSeconds: 0 });
+    assert.equal(confirmations, 1);
   } finally {
     if (previousService) require.cache[servicePath] = previousService;
     else delete require.cache[servicePath];
