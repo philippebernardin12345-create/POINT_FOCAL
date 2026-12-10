@@ -135,7 +135,7 @@ async function requireCompletedVideo(user) {
 
   if (!(await videoService.isVideoCompleted(user.id))) {
     throw new Error(
-      "La vidéo obligatoire de 200 secondes doit être validée avant de continuer."
+      `La vidéo obligatoire de ${videoService.VIDEO_REQUIRED_SECONDS} secondes doit être validée avant de continuer.`
     );
   }
 }
