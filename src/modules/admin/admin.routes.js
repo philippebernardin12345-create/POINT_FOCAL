@@ -12,6 +12,7 @@ const { authenticateAdmin } = require("../../middlewares/admin-auth.middleware")
 const adminController = require("./admin.controller");
 const adminProvision = require("./admin-provision.controller");
 const adminEmergency = require("./admin-emergency.controller");
+const dashboardSettings = require("../../db/dashboard-settings");
 
 // Limite les essais de connexion pour freiner les attaques par mot de passe.
 const adminLoginLimiter = rateLimit({
@@ -74,5 +75,28 @@ router.get("/emergency/status", authenticateAdmin, adminEmergency.emergencyStatu
 /** Réglages de provision (montant par business) */
 router.get("/provision-settings", authenticateAdmin, adminProvision.listProvisionSettings);
 router.put("/provision-settings/:slug", authenticateAdmin, adminProvision.updateProvisionSettings);
+
+router.get("/dashboard-settings", authenticateAdmin, async (req, res, next) => {
+  try {
+    const showRegisteredUserCount = await dashboardSettings.getCountVisibility();
+    return res.json({ success: true, data: { showRegisteredUserCount } });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.put("/dashboard-settings", authenticateAdmin, async (req, res, next) => {
+  const { showRegisteredUserCount } = req.body || {};
+  if (typeof showRegisteredUserCount !== "boolean") {
+    return res.status(400).json({ success: false, message: "Le réglage doit être un booléen." });
+  }
+
+  try {
+    await dashboardSettings.setCountVisibility(showRegisteredUserCount);
+    return res.json({ success: true, data: { showRegisteredUserCount } });
+  } catch (error) {
+    return next(error);
+  }
+});
 
 module.exports = router;
