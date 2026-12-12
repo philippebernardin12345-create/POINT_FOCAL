@@ -3,6 +3,7 @@ const bcrypt = require("bcryptjs");
 const authRepository = require("./auth.repository");
 const db = require("../../config/db");
 const v106Runtime = require("../../db/v106-runtime");
+const dashboardSettings = require("../../db/dashboard-settings");
 const notificationsService = require("../notifications/notifications.service");
 const { signToken } = require("../../config/jwt");
 const { getSponsorWhatsappContact } = require("../../utils/sponsor-contact");
@@ -706,10 +707,12 @@ async function me(userId, { includeRegisteredUserCount = false } = {}) {
     : null;
 
   const registeredUserCount = includeRegisteredUserCount
-    ? await authRepository.countRegisteredUsers().catch(error => {
-        console.error("Unable to count registered users:", error);
-        return null;
-      })
+    ? await dashboardSettings.getCountVisibility()
+        .then(visible => visible ? authRepository.countRegisteredUsers() : undefined)
+        .catch(error => {
+          console.error("Unable to load registered user count:", error);
+          return undefined;
+        })
     : undefined;
 
   return {
