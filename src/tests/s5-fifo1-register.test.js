@@ -175,8 +175,25 @@ test("S5 - en NORMAL_OPERATION, sans code, aucun parrain personnel et le placeme
 
 
 
-test("S5 - le code de la racine est refusé après le prélancement", async () => {
+test("S5 - après le prélancement, le code actif de la racine reste utilisable", async () => {
   const root = { id: "root-user", link_active: true };
+  const fifoCandidate = { id: "fifo-candidate" };
+  const { result, events, createdPayload, sentEmails } = await withRegistrationStubs({
+    phase: "NORMAL_OPERATION",
+    root,
+    fifoCandidate,
+    providedSponsorCode: "ABCD1000",
+    personalSponsor: root
+  });
+
+  assertSignupWithoutOtp(result, createdPayload, events, sentEmails);
+  assert.equal(createdPayload.sponsorId, root.id);
+  assert.equal(result.sponsorAssignment, "personal");
+  assert.equal(result.globalPlacementSponsorId, fifoCandidate.id);
+});
+
+test("S5 - après le prélancement, un code racine inactif reste refusé", async () => {
+  const root = { id: "root-user", link_active: false };
   const { error, events, createdPayload } = await withRegistrationStubs({
     phase: "NORMAL_OPERATION",
     root,
@@ -184,7 +201,7 @@ test("S5 - le code de la racine est refusé après le prélancement", async () =
     personalSponsor: root
   });
 
-  assert.match(error.message, /code d'invitation invalide/i);
+  assert.match(error.message, /lien Point Focal n'est pas encore actif/i);
   assert.equal(createdPayload, null);
   assert.equal(events.includes("rollback"), true);
 });
