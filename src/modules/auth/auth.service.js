@@ -166,7 +166,7 @@ async function register(payload) {
           { client }
         );
 
-      if (!sponsor || String(sponsor.id) === String(runtimeState.root_user_id)) {
+      if (!sponsor) {
         throw new Error("Code d'invitation invalide.");
       }
 
