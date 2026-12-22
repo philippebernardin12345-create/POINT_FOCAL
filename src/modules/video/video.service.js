@@ -29,7 +29,7 @@ async function getOrCreateVideoSession(userId) {
   return formatVideoSession(session);
 }
 
-// Appelé au clic sur « Ouvrir dans YouTube » : (re)lance le chrono.
+// Appelé au clic sur « Ouvrir dans YouTube » : lance le chrono.
 async function startVideo(userId) {
   const session = await loadOrCreateSession(userId);
 
@@ -105,10 +105,10 @@ async function confirmReturn(userId) {
     return { reset: true, remainingSeconds: VIDEO_REQUIRED_SECONDS };
   }
 
-  // Retour avant les 180 s : on annule et on demande de recommencer.
-  if (computeRemainingSeconds(session) > 0) {
-    await videoRepository.resetVideoWatch(userId);
-    return { reset: true, remainingSeconds: VIDEO_REQUIRED_SECONDS };
+  // Un retour temporaire conserve le départ et attend un prochain retour.
+  const remainingSeconds = computeRemainingSeconds(session);
+  if (remainingSeconds > 0) {
+    return { reset: false, remainingSeconds };
   }
 
   // Retour après les 180 s : on confirme côté serveur.
