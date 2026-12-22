@@ -66,9 +66,7 @@ async function createVideoSession(userId) {
   return result.rows[0];
 }
 
-// Chaque clic sur YouTube relance le chrono, tant que le retour n'a pas
-// été confirmé par le serveur. Après confirmation, un nouveau clic ne
-// réinitialise pas l'horloge.
+// Le premier clic démarre le chrono. Les clics suivants gardent ce départ.
 async function startVideoWatch(userId) {
   await ensureSchema();
 
@@ -80,26 +78,8 @@ async function startVideoWatch(userId) {
       updated_at = NOW()
     WHERE user_id = $1
       AND is_completed = false
+      AND watch_started_at IS NULL
       AND return_confirmed_at IS NULL
-    `,
-    [userId]
-  );
-}
-
-// Le retour a eu lieu trop tôt : on efface le clic et on laisse
-// l'utilisateur recommencer.
-async function resetVideoWatch(userId) {
-  await ensureSchema();
-
-  await db.query(
-    `
-    UPDATE video_sessions
-    SET
-      watch_started_at = NULL,
-      return_confirmed_at = NULL,
-      updated_at = NOW()
-    WHERE user_id = $1
-      AND is_completed = false
     `,
     [userId]
   );
@@ -151,7 +131,6 @@ module.exports = {
   findVideoStateByUserId,
   createVideoSession,
   startVideoWatch,
-  resetVideoWatch,
   confirmVideoReturn,
   updateVideoProgress
 };
