@@ -150,24 +150,14 @@ async function getNextOpportunity(userId, currentOpportunityId, options = {}) {
       return available[0] || null;
     }
 
-    // Victory World ne devient disponible qu’après validation effective
-    // de Victory Automatic (activation du lien PF et code attribué).
+    // Le lien Point Focal reste requis, indépendamment de l'ancien business.
     const nextOpportunity = available[currentIndex + 1] || null;
     if (nextOpportunity?.slug === "victory-world") {
-      const linkActive =
-        user.link_active === true ||
-        user.link_active === 1 ||
+      const linkActive = user.link_active === true || user.link_active === 1 ||
         String(user.link_active).toLowerCase() === "true";
-      const hasInvitationCode =
-        Boolean(String(user.invitation_code || "").trim());
-      const hasVictoryPersonalLink =
-        Boolean(String(user.victory_personal_link || "").trim());
-
-      if (!linkActive || !hasInvitationCode || !hasVictoryPersonalLink) {
-        return null;
-      }
+      const hasInvitationCode = Boolean(String(user.invitation_code || "").trim());
+      if (!linkActive || !hasInvitationCode) return null;
     }
-
     return nextOpportunity;
 
   } catch (error) {
