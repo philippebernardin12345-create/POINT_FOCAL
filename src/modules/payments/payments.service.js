@@ -118,20 +118,6 @@ function validateVictoryLink(victoryLink) {
     }
     rawIdentifier = pathParts[0];
     pathPrefix = "";
-  } else if (
-    ["victoryautomatic.com", "automaticvictory.com"].includes(victoryHost)
-  ) {
-    if (
-      pathParts.length !== 3 ||
-      pathParts[0] !== "user" ||
-      pathParts[1] !== "register"
-    ) {
-      throw new Error(
-        "Le lien Victory Automatic doit respecter le format https://victoryautomatic.com/user/register/identifiant."
-      );
-    }
-    rawIdentifier = pathParts[2];
-    pathPrefix = "/user/register";
   } else {
     throw new Error("Le lien fourni utilise un domaine invalide.");
   }
@@ -480,15 +466,11 @@ async function verifyVictoryAccountExists(
     return { sponsorIdentifier: victoryIdentifier };
   }
 
-  const isWorld = host === "victoryworld.club";
-
-  const verificationUrl = isWorld
-    ? normalizedVictoryLink
-    : `https://victoryautomatic.com/user/register/${encodeURIComponent(victoryIdentifier)}`;
-
-  const expectedHost = isWorld
-    ? "victoryworld.club"
-    : "victoryautomatic.com";
+  if (host !== "victoryworld.club") {
+    throw new Error("Le lien fourni utilise un domaine invalide.");
+  }
+  const verificationUrl = normalizedVictoryLink;
+  const expectedHost = "victoryworld.club";
 
   const unavailable = () => {
     const error = new Error(
@@ -528,40 +510,7 @@ async function verifyVictoryAccountExists(
     throw unavailable();
   }
 
-  if (isWorld) {
-    return { sponsorIdentifier: victoryIdentifier };
-  }
-
-  const html = await response.text();
-  const snapshotAttributeMatch = html.match(
-    /\bwire:snapshot\s*=\s*(["'])([\s\S]*?)\1/i
-  );
-
-  let snapshot;
-  try {
-    const decodedSnapshot = String(snapshotAttributeMatch?.[2] || "")
-      .replace(/&quot;/gi, '"')
-      .replace(/&#0*34;/gi, '"')
-      .replace(/&#x0*22;/gi, '"')
-      .replace(/&amp;/gi, "&");
-    snapshot = JSON.parse(decodedSnapshot);
-  } catch {
-    throw new Error(
-      "Impossible d’identifier le parrain depuis ce lien. Vérifiez le lien personnel saisi."
-    );
-  }
-
-  const sponsorIdentifier = String(
-    snapshot?.data?.sponsor || ""
-  ).trim();
-
-  if (!/^[a-zA-Z0-9._-]+$/.test(sponsorIdentifier)) {
-    throw new Error(
-      "Impossible d’identifier le parrain depuis ce lien. Vérifiez le lien personnel saisi."
-    );
-  }
-
-  return { sponsorIdentifier };
+  return { sponsorIdentifier: victoryIdentifier };
 }
 
 async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null) {
@@ -805,12 +754,12 @@ async function autoTrigger(
         Number(business.confirmations_min) || REQUIRED_CONFIRMATIONS
       );
 
-  const victoryAutomatic =
+  const targetOpportunity =
     await opportunityService.getOpportunityBySlug(
       String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
     );
 
-  if (!victoryAutomatic || !victoryAutomatic.id) {
+  if (!targetOpportunity || !targetOpportunity.id) {
     throw new Error(
       "L’opportunité ciblée est introuvable."
     );
@@ -821,7 +770,7 @@ async function autoTrigger(
       await repository.savePayment(
         userId,
         user.campaign_id,
-        victoryAutomatic.id,
+        targetOpportunity.id,
         normalizedTxHash,
         normalizedTargetAddress,
         payment.amount,
@@ -853,7 +802,7 @@ async function autoTrigger(
       await opportunityService.registerFollowMeLink(
         {
           userId,
-          opportunityId: victoryAutomatic.id,
+          opportunityId: targetOpportunity.id,
           referralLink: normalizedVictoryLink,
           targetAddress: normalizedTargetAddress,
           paymentHash: normalizedTxHash,
