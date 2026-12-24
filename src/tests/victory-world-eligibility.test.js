@@ -8,17 +8,16 @@ const {
 
 const fixedNow = new Date("2026-10-07T10:00:00.000Z");
 
-test("Victory World requires a verified Victory Automatic completion", () => {
+test("Victory World does not require a retired prerequisite", () => {
   const result = checkVictoryAutomaticEligibility({
     status: "active",
     victory_personal_link: null
   }, fixedNow);
 
-  assert.equal(result.eligible, false);
-  assert.match(result.reason, /Victory Automatic/);
+  assert.deepEqual(result, { eligible: true, reason: null });
 });
 
-test("prelaunch Point Focal link does not unlock Victory World", () => {
+test("prelaunch link state does not impose the retired prerequisite", () => {
   for (const user of [
     {
       status: "active",
@@ -34,8 +33,7 @@ test("prelaunch Point Focal link does not unlock Victory World", () => {
     }
   ]) {
     const result = checkVictoryAutomaticEligibility(user, fixedNow);
-    assert.equal(result.eligible, false);
-    assert.match(result.reason, /Victory Automatic/);
+    assert.deepEqual(result, { eligible: true, reason: null });
   }
 });
 
@@ -58,7 +56,7 @@ test("preserves a Victory World membership already stored in user_opportunities"
   assert.deepEqual(result, { eligible: true, reason: null });
 });
 
-test("Victory World rejects an expired Victory Automatic account", () => {
+test("retired account expiration does not impose a prerequisite", () => {
   for (const user of [
     {
       status: "active",
@@ -82,8 +80,7 @@ test("Victory World rejects an expired Victory Automatic account", () => {
     }
   ]) {
     const result = checkVictoryAutomaticEligibility(user, fixedNow);
-    assert.equal(result.eligible, false);
-    assert.match(result.reason, /expiré/);
+    assert.deepEqual(result, { eligible: true, reason: null });
   }
 });
 
@@ -100,7 +97,7 @@ test("Victory World accepts a completed, non-expired Victory Automatic account",
   assert.deepEqual(result, { eligible: true, reason: null });
 });
 
-test("assignSponsor and saveLink enforce eligibility before writes", async () => {
+test("assignSponsor and saveLink reject inactive business before writes", async () => {
   const repositoryMock = {
     findUserById: async () => ({
       id: "user-1",
@@ -134,6 +131,10 @@ test("assignSponsor and saveLink enforce eligibility before writes", async () =>
         getNextOpportunity: async () => null
       };
     }
+    if (parent?.filename.endsWith("/victory-world.service.js")) {
+      if (request === "../../core/registered-sponsor.service") return { resolveRegisteredSponsor: async () => { throw new Error("Unexpected sponsor resolution"); } };
+      if (request === "../payments/payments.repository") return { findBusinessBySlug: async () => ({ actif: false }) };
+    }
     return originalLoad.call(this, request, parent, isMain);
   };
 
@@ -146,12 +147,12 @@ test("assignSponsor and saveLink enforce eligibility before writes", async () =>
 
   await assert.rejects(
     service.assignSponsor("user-1"),
-    /Victory Automatic/
+    /Aucune opportunité/
   );
   await assert.rejects(
     service.saveLink("user-1", {
       victoryWorldLink: "https://victoryworld.club/member"
     }),
-    /Victory Automatic/
+    /Aucune opportunité/
   );
 });
