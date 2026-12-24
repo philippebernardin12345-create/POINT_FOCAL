@@ -62,6 +62,8 @@ router.use("/followme", followmeRoutes);
 
 // ─── Notifications ──────────────────────────────────────────────────────────
 router.use("/notifications", notificationsRoutes);
+router.use("/business-link", victoryRoutes);
+// Temporary compatibility alias for deployed clients.
 router.use("/victory-link", victoryRoutes);
 router.use("/victory-world", victoryWorldRoutes);
 
