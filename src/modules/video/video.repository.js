@@ -132,7 +132,7 @@ async function confirmProvision(userId) {
   await ensureSchema();
   const result = await db.query(
     `UPDATE video_sessions SET provision_confirmed_at = COALESCE(provision_confirmed_at, NOW())
-      WHERE user_id = $1 AND is_completed = true RETURNING provision_confirmed_at`,
+      WHERE user_id = $1 AND is_completed = true AND watched_seconds >= 180 RETURNING provision_confirmed_at`,
     [userId]
   );
   return result.rows[0] || null;
