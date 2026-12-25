@@ -138,7 +138,9 @@ function formatVideoSession(session) {
     requiredSeconds: VIDEO_REQUIRED_SECONDS,
     remainingSeconds: computeRemainingSeconds(session),
     isCompleted: session.is_completed,
-    completedAt: session.completed_at
+    completedAt: session.completed_at,
+    provisionConfirmed: Boolean(session.provision_confirmed_at),
+    provisionConfirmedAt: session.provision_confirmed_at
   };
 }
 
