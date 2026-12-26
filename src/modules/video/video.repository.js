@@ -14,7 +14,8 @@ function ensureSchema() {
       .query(
         `ALTER TABLE video_sessions
          ADD COLUMN IF NOT EXISTS watch_started_at TIMESTAMPTZ,
-         ADD COLUMN IF NOT EXISTS return_confirmed_at TIMESTAMPTZ`
+         ADD COLUMN IF NOT EXISTS return_confirmed_at TIMESTAMPTZ,
+         ADD COLUMN IF NOT EXISTS provision_confirmed_at TIMESTAMPTZ`
       )
       .catch((error) => {
         schemaReady = null;
@@ -127,7 +128,18 @@ async function updateVideoProgress(userId, watchedSeconds, isCompleted) {
   return result.rows[0] || null;
 }
 
+async function confirmProvision(userId) {
+  await ensureSchema();
+  const result = await db.query(
+    `UPDATE video_sessions SET provision_confirmed_at = COALESCE(provision_confirmed_at, NOW())
+      WHERE user_id = $1 AND is_completed = true AND watched_seconds >= 180 RETURNING provision_confirmed_at`,
+    [userId]
+  );
+  return result.rows[0] || null;
+}
+
 module.exports = {
+  confirmProvision,
   findVideoStateByUserId,
   createVideoSession,
   startVideoWatch,
