@@ -49,7 +49,9 @@ async function getBusinessInfo(req, res) {
       });
     }
 
-    const business = await repository.findBusinessBySlug(slug);
+    const business = slug === "entry"
+      ? await repository.findActiveEntryBusiness()
+      : await repository.findBusinessBySlug(slug);
 
     if (!business || !business.actif) {
       return res.status(404).json({
@@ -63,7 +65,9 @@ async function getBusinessInfo(req, res) {
       business: {
         slug: business.slug,
         nom: business.nom,
-        montant: Number(business.montant_provision)
+        montant: Number(business.montant_provision),
+        type_verification: business.type_verification,
+        format_lien: business.format_lien
       }
     });
   } catch (err) {
