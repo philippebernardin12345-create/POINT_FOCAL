@@ -109,7 +109,7 @@ async function assignVictoryLink(userId, options = {}) {
 
   /*
     PRIORITÉ 1 :
-    lien Victory Automatic du parrain réel.
+    lien du business du parrain réel.
   */
   if (
     userWithSponsor.sponsor_user_id &&
@@ -163,7 +163,7 @@ async function assignVictoryLink(userId, options = {}) {
 
   if (!assignedVictoryLink) {
     throw new Error(
-      "Aucun lien Victory Automatic disponible."
+      "Aucun lien du business disponible."
     );
   }
 
@@ -171,6 +171,10 @@ async function assignVictoryLink(userId, options = {}) {
     extractVictoryIdentifier(
       assignedVictoryLink, format
     );
+
+  const registeredSponsor = await paymentRepository.findUserByBusinessLink(assignedVictoryLink, business.slug);
+  if (!registeredSponsor || String(registeredSponsor.id) === String(userId)) throw new Error("Parrain du business non enregistré ou invalide.");
+  assignedSponsorUserId = registeredSponsor.id;
 
   const savedParentIdentifier =
     await repository
@@ -203,7 +207,7 @@ async function assignVictoryLink(userId, options = {}) {
 
   if (!assignedUser) {
     throw new Error(
-      "Impossible d’attribuer le lien Victory Automatic."
+      "Impossible d’attribuer le lien du business."
     );
   }
 
@@ -277,7 +281,7 @@ async function saveVictoryPersonalLink(
 
   if (!user.victory_started_at) {
     throw new Error(
-      "Aucun lien Victory Automatic ne vous a encore été attribué."
+      "Aucun lien du business ne vous a encore été attribué."
     );
   }
 
@@ -293,22 +297,19 @@ async function saveVictoryPersonalLink(
 
   if (user.victory_personal_link) {
     throw new Error(
-      "Votre lien Victory Automatic est déjà enregistré."
+      "Votre lien du business est déjà enregistré."
     );
   }
 
   const duplicateLink =
-    await repository
-      .findUserByVictoryPersonalLink(
-        normalizedPersonalLink
-      );
+    await paymentRepository.findUserByBusinessLink(normalizedPersonalLink, business.slug);
 
   if (
     duplicateLink &&
     duplicateLink.id !== userId
   ) {
     throw new Error(
-      "Ce lien Victory Automatic appartient déjà à un autre membre."
+      "Ce lien du business appartient déjà à un autre membre."
     );
   }
 
@@ -348,9 +349,7 @@ async function saveVictoryPersonalLink(
     dans user_opportunities avec le sponsor Victory attribué.
   */
   const parentUser =
-    await repository.findUserByVictoryIdentifier(
-      user.victory_parent_identifier
-    );
+    await paymentRepository.findUserByBusinessLink(realParentLink, business.slug);
 
   if (!parentUser) {
     throw new Error(
@@ -382,7 +381,7 @@ async function saveVictoryPersonalLink(
 
   if (!savedUser) {
     throw new Error(
-      "Impossible d’enregistrer le lien Victory Automatic."
+      "Impossible d’enregistrer le lien du business."
     );
   }
 
