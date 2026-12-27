@@ -688,10 +688,11 @@ async function autoTrigger(
     normalizedVictoryLink
   } = validateVictoryLink(victoryLink);
 
-  const businessEarly =
-    await repository.findBusinessBySlug(
-      String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
-    );
+  const selectedSlug = String(payload.business || "").trim();
+  const businessEarly = await repository.findActiveEntryBusiness();
+  if (!businessEarly || (selectedSlug && selectedSlug !== businessEarly.slug)) {
+    throw new Error("Le business d’entrée a changé ou est indisponible. Actualisez la fiche.");
+  }
 
   const verificationType =
     (businessEarly && businessEarly.type_verification) || "adresse_hash";
@@ -807,7 +808,7 @@ async function autoTrigger(
 
   const victoryAutomatic =
     await opportunityService.getOpportunityBySlug(
-      String(payload.business || "").trim() || DEFAULT_BUSINESS_SLUG
+      businessEarly.slug
     );
 
   if (!victoryAutomatic || !victoryAutomatic.id) {
