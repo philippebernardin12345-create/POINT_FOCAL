@@ -22,6 +22,11 @@ function stripDatabaseSslUrlParameters(connectionString) {
 }
 
 function buildDatabaseSslOptions(env = process.env) {
+  // Isolated Render test database only; never applies to Supabase or production service.
+  if (env.PF_RENDER_PRIVATE_TEST_DB === "true" && env.RENDER_SERVICE_ID === "srv-dcoia3mc6qcc738a7t70" && env.DATABASE_URL && new URL(env.DATABASE_URL).hostname === "dpg-dcokoj6k1f9s73c2ahdg-a") {
+    return { rejectUnauthorized: false };
+  }
+
   const testDatabaseUrl = String(env.TEST_DATABASE_URL || "").trim();
   if (testDatabaseUrl) {
     const hostname = new URL(testDatabaseUrl).hostname;
