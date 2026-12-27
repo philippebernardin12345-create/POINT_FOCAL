@@ -218,7 +218,18 @@ async function activatePointFocalLink(
   return result.rows[0] || null;
 }
 
+async function findActiveEntryBusiness() {
+  const result = await db.query(`
+    SELECT b.* FROM pf_businesses b
+    JOIN opportunities o ON o.slug = b.slug
+    WHERE b.actif = true AND o.status = 'ACTIVE' AND o.is_entry = true
+    LIMIT 2
+  `);
+  return result.rows.length === 1 ? result.rows[0] : null;
+}
+
 module.exports = {
+  findActiveEntryBusiness,
   findUserPaymentStart,
   findPaymentByHash,
   findUserByVictoryIdentifier,
