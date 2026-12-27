@@ -421,7 +421,7 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null,
   }
 
   const identifierOwner =
-    await repository.findUserByVictoryIdentifier(victoryIdentifier);
+    await repository.findUserByBusinessLink(normalizedVictoryLink, business.slug);
 
   if (
     identifierOwner &&
@@ -449,8 +449,8 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null,
   }
 
   const victorySponsor =
-    await repository.findUserByVictoryIdentifier(
-      assignedSponsorIdentifier
+    await repository.findUserByBusinessLink(
+      business.format_lien.replace('{code}', assignedSponsorIdentifier), business.slug
     );
 
   if (!victorySponsor || victorySponsor.id === userId || validateVictoryLink(victorySponsor.victory_personal_link, business.format_lien).victoryIdentifier !== assignedSponsorIdentifier || victoryIdentifier === assignedSponsorIdentifier) {
