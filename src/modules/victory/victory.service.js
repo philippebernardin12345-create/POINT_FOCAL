@@ -279,6 +279,8 @@ async function saveVictoryPersonalLink(
     );
   }
 
+  if (String(user.entry_assignment_business_id || '') !== String(business.id) || !user.entry_assignment_sponsor_id) throw new Error('Veuillez obtenir une attribution pour le business actif.');
+
   if (!user.victory_started_at) {
     throw new Error(
       "Aucun lien du business ne vous a encore été attribué."
@@ -351,7 +353,7 @@ async function saveVictoryPersonalLink(
   const parentUser =
     await paymentRepository.findUserByBusinessLink(realParentLink, business.slug);
 
-  if (!parentUser) {
+  if (!parentUser || String(parentUser.id) !== String(user.entry_assignment_sponsor_id)) {
     throw new Error(
       "Le parrain Victory attribué n’est pas enregistré dans Point Focal."
     );
