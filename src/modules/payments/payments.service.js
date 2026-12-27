@@ -480,6 +480,40 @@ async function autoTrigger(
     );
   }
 
+  const user =
+    await repository.findUserPaymentStart(
+      userId
+    );
+
+  if (!user) {
+    throw new Error(
+      "Utilisateur introuvable."
+    );
+  }
+
+  if (
+    user.link_active === true &&
+    user.victory_personal_link
+  ) {
+    const existingPublicLink =
+        user.invitation_code
+          ? `https://pointfocalapp.com/register.html?ref=${user.invitation_code}`
+          : null;
+
+      return {
+      success: true,
+      alreadyValidated: true,
+      message:
+        "Votre paiement a déjà été validé.",
+      publicLink:
+        existingPublicLink,
+      victoryLink:
+        user.victory_personal_link,
+      victoryIdentifier:
+        user.victory_identifier
+    };
+  }
+
   const {
     victoryLink,
     adresseCible,
@@ -524,40 +558,6 @@ async function autoTrigger(
     validateTransactionHash(
       txHash
     );
-
-  const user =
-    await repository.findUserPaymentStart(
-      userId
-    );
-
-  if (!user) {
-    throw new Error(
-      "Utilisateur introuvable."
-    );
-  }
-
-  if (
-    user.link_active === true &&
-    user.victory_personal_link
-  ) {
-    const existingPublicLink =
-        user.invitation_code
-          ? `https://pointfocalapp.com/register.html?ref=${user.invitation_code}`
-          : null;
-
-      return {
-      success: true,
-      alreadyValidated: true,
-      message:
-        "Votre paiement a déjà été validé.",
-      publicLink:
-        existingPublicLink,
-      victoryLink:
-        user.victory_personal_link,
-      victoryIdentifier:
-        user.victory_identifier
-    };
-  }
 
   const linkValidation =
     await validateVictoryLinkForUser(
