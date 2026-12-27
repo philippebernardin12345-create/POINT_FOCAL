@@ -6,6 +6,8 @@ const opportunityService = require(
   "../opportunities/opportunities.service"
 );
 
+const paymentRepository = require("../payments/payments.repository");
+
 const videoService = require("../video/video.service");
 
 const { getEntryOpportunity } = require("../../core/opportunity.engine");
@@ -16,95 +18,24 @@ function normalizeVictoryLink(victoryLink) {
     .replace(/\/+$/, "");
 }
 
-function extractVictoryIdentifier(victoryLink) {
-  let parsedUrl;
-
-  try {
-    parsedUrl = new URL(
-      normalizeVictoryLink(victoryLink)
-    );
-  } catch {
-    throw new Error(
-      "Lien Victory Automatic invalide."
-    );
-  }
-
-  if (
-    parsedUrl.protocol === "https:" &&
-    parsedUrl.hostname.toLowerCase().replace(/^www\./, "") ===
-      "xglobalmatrix.com"
-  ) {
-    const referral = String(
-      parsedUrl.searchParams.get("referral") || ""
-    ).trim();
-
-    if (!/^[a-zA-Z0-9._-]+$/.test(referral)) {
-      throw new Error("Identifiant XGLOBAL MATRIX invalide.");
-    }
-
-    return referral;
-  }
-
-  if (
-    parsedUrl.protocol !== "https:" ||
-    parsedUrl.hostname.toLowerCase() !==
-      "victoryautomatic.com"
-  ) {
-    throw new Error(
-      "Le lien Victory Automatic utilise un domaine invalide."
-    );
-  }
-
-  const parts = parsedUrl.pathname
-    .split("/")
-    .filter(Boolean);
-
-  if (
-    parts.length !== 3 ||
-    parts[0] !== "user" ||
-    parts[1] !== "register"
-  ) {
-    throw new Error(
-      "Le lien Victory Automatic ne respecte pas le format attendu."
-    );
-  }
-
-  const identifier =
-    decodeURIComponent(parts[2]).trim();
-
-  if (!identifier) {
-    throw new Error(
-      "Identifiant Victory introuvable."
-    );
-  }
-
-  if (
-    !/^[a-zA-Z0-9._-]+$/.test(
-      identifier
-    )
-  ) {
-    throw new Error(
-      "Identifiant Victory invalide."
-    );
-  }
-
-  return identifier;
+function extractVictoryIdentifier(link, format) {
+  const value = String(link || "").trim();
+  if (typeof format !== "string" || format.split("{code}").length !== 2) throw new Error("Format du business non configuré.");
+  const [prefix, suffix] = format.split("{code}");
+  const url = new URL(value);
+  if (url.protocol !== "https:" || !value.startsWith(prefix) || !value.endsWith(suffix)) throw new Error("Lien incompatible avec le business actif.");
+  const code = value.slice(prefix.length, suffix ? -suffix.length : undefined);
+  if (!/^[a-zA-Z0-9._-]+$/.test(code)) throw new Error("Identifiant invalide.");
+  return code;
 }
-
-function buildVictoryLink(identifier) {
-  const normalizedIdentifier =
-    String(identifier || "").trim();
-
-  if (!normalizedIdentifier) {
-    throw new Error(
-      "Identifiant du parrain Victory manquant."
-    );
-  }
-
-  return (
-    "https://victoryautomatic.com/user/register/" +
-    encodeURIComponent(normalizedIdentifier)
-  );
+function matchesBusiness(link, format) {
+  try { extractVictoryIdentifier(link, format); return true; } catch { return false; }
+}
+function buildVictoryLink(identifier, format) {
+  if (!/^[a-zA-Z0-9._-]+$/.test(String(identifier || ""))) throw new Error("Identifiant du parrain invalide.");
+  const link = format.replace("{code}", identifier);
+  extractVictoryIdentifier(link, format);
+  return link;
 }
 
 function hasActivePointFocalLink(user) {
@@ -140,19 +71,6 @@ async function requireCompletedVideo(user) {
   }
 }
 
-function isXglobalLink(link) {
-  try {
-    const u = new URL(normalizeVictoryLink(link));
-    return (
-      u.protocol === "https:" &&
-      u.hostname.toLowerCase().replace(/^www\./, "") ===
-        "xglobalmatrix.com"
-    );
-  } catch {
-    return false;
-  }
-}
-
 async function assignVictoryLink(userId, options = {}) {
   if (!userId) {
     throw new Error(
@@ -182,6 +100,9 @@ async function assignVictoryLink(userId, options = {}) {
     );
   }
 
+  const business = await paymentRepository.findActiveEntryBusiness();
+  if (!business || (options.business && options.business !== business.slug)) throw new Error("Business d’entrée indisponible ou modifié.");
+  const format = business.format_lien;
   let assignedVictoryLink = null;
   let assignedSponsorUserId = null;
   let source = null;
@@ -193,7 +114,7 @@ async function assignVictoryLink(userId, options = {}) {
   if (
     userWithSponsor.sponsor_user_id &&
     userWithSponsor.sponsor_victory_link &&
-    isXglobalLink(userWithSponsor.sponsor_victory_link)
+    matchesBusiness(userWithSponsor.sponsor_victory_link, format)
   ) {
     assignedVictoryLink =
       userWithSponsor.sponsor_victory_link;
@@ -215,7 +136,7 @@ async function assignVictoryLink(userId, options = {}) {
     if (
       rootUser &&
       rootUser.victory_personal_link &&
-      isXglobalLink(rootUser.victory_personal_link)
+      matchesBusiness(rootUser.victory_personal_link, format)
     ) {
       assignedVictoryLink =
         rootUser.victory_personal_link;
@@ -234,7 +155,7 @@ async function assignVictoryLink(userId, options = {}) {
     if (!assignedVictoryLink) {
       const entryOpportunity = await getEntryOpportunity({ userId });
 
-      if (entryOpportunity && entryOpportunity.rootSponsorLink) {
+      if (entryOpportunity && entryOpportunity.rootSponsorLink && matchesBusiness(entryOpportunity.rootSponsorLink, format)) {
         assignedVictoryLink = entryOpportunity.rootSponsorLink;
         source = "root-opportunity";
       }
@@ -248,7 +169,7 @@ async function assignVictoryLink(userId, options = {}) {
 
   const victoryParentIdentifier =
     extractVictoryIdentifier(
-      assignedVictoryLink
+      assignedVictoryLink, format
     );
 
   const savedParentIdentifier =
@@ -316,6 +237,9 @@ async function saveVictoryPersonalLink(
     );
   }
 
+  const business = await paymentRepository.findActiveEntryBusiness();
+  if (!business) throw new Error("Business d’entrée indisponible.");
+  const format = business.format_lien;
   const normalizedPersonalLink =
     normalizeVictoryLink(
       victoryPersonalLink
@@ -326,7 +250,7 @@ async function saveVictoryPersonalLink(
     l’identifiant du lien personnel.
   */
   extractVictoryIdentifier(
-    normalizedPersonalLink
+    normalizedPersonalLink, format
   );
 
   const user =
@@ -401,7 +325,7 @@ async function saveVictoryPersonalLink(
   */
   const realParentLink =
     buildVictoryLink(
-      user.victory_parent_identifier
+      user.victory_parent_identifier, format
     );
 
   if (
