@@ -181,7 +181,7 @@ async function assignVictoryLink(userId, options = {}) {
       .saveVictoryParentIdentifier(
         userId,
         victoryParentIdentifier,
-        options
+        { ...options, businessId: business.id, sponsorId: assignedSponsorUserId }
       );
 
   if (!savedParentIdentifier) {
