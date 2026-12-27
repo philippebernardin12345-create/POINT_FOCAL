@@ -195,7 +195,9 @@ async function saveVictoryParentIdentifier(
   const result = await dbClient.query(
     `
     UPDATE users
-    SET victory_parent_identifier = $2
+    SET victory_parent_identifier = $2,
+        entry_assignment_business_id = $3,
+        entry_assignment_sponsor_id = $4
     WHERE id = $1
     RETURNING
       id,
@@ -203,7 +205,9 @@ async function saveVictoryParentIdentifier(
     `,
     [
       userId,
-      victoryParentIdentifier
+      victoryParentIdentifier,
+      options.businessId,
+      options.sponsorId
     ]
   );
 
