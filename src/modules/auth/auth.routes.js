@@ -45,6 +45,7 @@ router.post("/reset-password", resetPasswordLimiter, authController.resetPasswor
 
 // Utilisateur connecté
 router.get("/me", authenticate, authController.me);
+router.get("/platform-identity", authenticate, authController.platformIdentity);
 router.patch(
   "/me/whatsapp-visibility",
   authenticate,
