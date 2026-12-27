@@ -400,6 +400,8 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null,
     throw new Error("Utilisateur introuvable.");
   }
 
+  if (String(user.entry_assignment_business_id || '') !== String(business.id) || !user.entry_assignment_sponsor_id) throw new Error('Veuillez obtenir une attribution pour le business actif.');
+
   if (!user.victory_assigned_at) {
     throw new Error(
       "Aucune attribution d’opportunité trouvée pour cet utilisateur."
@@ -453,7 +455,7 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null,
       business.format_lien.replace('{code}', assignedSponsorIdentifier), business.slug
     );
 
-  if (!victorySponsor || victorySponsor.id === userId || validateVictoryLink(victorySponsor.victory_personal_link, business.format_lien).victoryIdentifier !== assignedSponsorIdentifier || victoryIdentifier === assignedSponsorIdentifier) {
+  if (!victorySponsor || String(victorySponsor.id) !== String(user.entry_assignment_sponsor_id) || victorySponsor.id === userId || validateVictoryLink(victorySponsor.victory_personal_link, business.format_lien).victoryIdentifier !== assignedSponsorIdentifier || victoryIdentifier === assignedSponsorIdentifier) {
     throw new Error(
       "Le parrain attribué n’est pas enregistré dans Point Focal."
     );
