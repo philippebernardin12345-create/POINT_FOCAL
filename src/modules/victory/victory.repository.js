@@ -15,6 +15,8 @@ async function findUserWithSponsor(userId) {
       
 u.victory_personal_link,
 u.victory_parent_identifier,
+u.entry_assignment_business_id,
+u.entry_assignment_sponsor_id,
 u.link_active,
 u.invitation_code,
       sponsor.id AS sponsor_user_id,
