@@ -5,18 +5,20 @@ async function validateVictoryLink(req, res) {
   try {
     const result = await paymentsService.validateVictoryLinkForUser(
       req.user.id,
-      req.body?.victoryLink
+      req.body?.victoryLink,
+      null,
+      req.body?.business
     );
 
     return res.status(200).json({
       success: true,
-      message: "Le lien Victory Automatic existe et son parrain est enregistré dans Point Focal.",
+      message: "Le format du lien est valide et le parrain attribué est enregistré dans Point Focal.",
       victoryLink: result.normalizedVictoryLink
     });
   } catch (err) {
     return res.status(err.statusCode || 400).json({
       success: false,
-      message: err.message || "Impossible de vérifier le lien Victory Automatic."
+      message: err.message || "Impossible de vérifier le lien du business."
     });
   }
 }
@@ -27,13 +29,13 @@ async function autoTrigger(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: "Paiement test validé",
+      message: "Paiement validé",
       publicLink: result.publicLink
     });
   } catch (err) {
     return res.status(err.statusCode || 400).json({
       success: false,
-      error: err.message || "Erreur validation paiement test"
+      error: err.message || "Erreur de validation du paiement"
     });
   }
 }
