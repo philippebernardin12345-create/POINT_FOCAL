@@ -62,6 +62,22 @@ async function findUserByVictoryIdentifier(victoryIdentifier) {
   return result.rows[0] || null;
 }
 
+async function findUserByBusinessLink(link, slug) {
+  const result = await db.query(`
+    SELECT u.id, u.email, $1::text AS victory_personal_link
+    FROM users u WHERE u.victory_personal_link = $1
+    UNION
+    SELECT u.id, u.email, $1::text AS victory_personal_link
+    FROM users u
+    JOIN user_opportunities m ON m.user_id = u.id
+    JOIN opportunities o ON o.id = m.opportunity_id
+    WHERE o.slug = $2 AND m.referral_link = $1
+    LIMIT 2
+  `, [link, slug]);
+  if (result.rows.length > 1) throw new Error("Lien associé à plusieurs comptes.");
+  return result.rows[0] || null;
+}
+
 async function findBusinessBySlug(slug) {
   const result = await db.query(
     `
@@ -233,6 +249,7 @@ module.exports = {
   findUserPaymentStart,
   findPaymentByHash,
   findUserByVictoryIdentifier,
+  findUserByBusinessLink,
   findBusinessBySlug,
   savePayment,
   saveVictoryPersonalLink,
