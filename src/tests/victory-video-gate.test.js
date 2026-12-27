@@ -204,12 +204,16 @@ test("video service enforces the 180-second boundary and preserves completed ses
     assert.equal(await actualVideoService.isVideoCompleted("user-1"), false);
 
     state = { is_completed: false, watch_started_at: new Date(), watch_elapsed: 179 };
-    assert.deepEqual(await actualVideoService.confirmReturn("user-1"), { reset: true, remainingSeconds: 180 });
-    assert.equal(resets, 1);
+    assert.deepEqual(await actualVideoService.confirmReturn("user-1"), { reset: false, remainingSeconds: 1 });
+    assert.equal(resets, 0);
     assert.equal(confirmations, 0);
 
     state.watch_elapsed = 180;
     assert.deepEqual(await actualVideoService.confirmReturn("user-1"), { reset: false, remainingSeconds: 0 });
+    assert.equal(confirmations, 1);
+    assert.equal(resets, 0);
+    state = { is_completed: false, watch_started_at: null };
+    assert.deepEqual(await actualVideoService.confirmReturn("user-1"), { reset: true, remainingSeconds: 180 });
     assert.equal(confirmations, 1);
   } finally {
     if (previousService) require.cache[servicePath] = previousService;
