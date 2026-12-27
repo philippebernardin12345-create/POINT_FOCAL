@@ -12,7 +12,7 @@ const {
 const MIN_USDT_AMOUNT = 2.03;
 const USDT_DECIMALS = 18;
 const REQUIRED_CONFIRMATIONS = 12;
-const DEFAULT_BUSINESS_SLUG = "xglobal-matrix";
+
 
 function normalizeAddress(address) {
   return String(address || "")
@@ -63,99 +63,15 @@ async function getTransactionTimestamp(blockNumber) {
   return Number(block.timestamp);
 }
 
-function validateVictoryLink(victoryLink) {
-  let parsedVictoryUrl;
-
-  try {
-    parsedVictoryUrl = new URL(String(victoryLink || "").trim());
-  } catch {
-    throw new Error("Format du lien d’opportunité invalide.");
-  }
-
-  if (parsedVictoryUrl.protocol !== "https:") {
-    throw new Error("Le lien d’opportunité doit commencer par https://.");
-  }
-
-  const victoryHost = parsedVictoryUrl.hostname
-    .toLowerCase()
-    .replace(/^www\./, "");
-
-  if (victoryHost === "xglobalmatrix.com") {
-    if (parsedVictoryUrl.pathname !== "/public/register.php") {
-      throw new Error(
-        "Le lien XGLOBAL MATRIX doit respecter le format https://xglobalmatrix.com/public/register.php?referral=identifiant."
-      );
-    }
-
-    const referral = String(
-      parsedVictoryUrl.searchParams.get("referral") || ""
-    ).trim();
-
-    if (!/^[a-zA-Z0-9._-]+$/.test(referral)) {
-      throw new Error("Identifiant XGLOBAL MATRIX invalide.");
-    }
-
-    return {
-      victoryIdentifier: referral,
-      victoryHost,
-      normalizedVictoryLink:
-        `https://xglobalmatrix.com/public/register.php?referral=${encodeURIComponent(referral)}`
-    };
-  }
-
-  let rawIdentifier;
-  let pathPrefix;
-
-  const pathParts = parsedVictoryUrl.pathname
-    .split("/")
-    .filter(Boolean);
-
-  if (victoryHost === "victoryworld.club") {
-    if (pathParts.length !== 1) {
-      throw new Error(
-        "Le lien Victory World doit respecter le format https://victoryworld.club/identifiant."
-      );
-    }
-    rawIdentifier = pathParts[0];
-    pathPrefix = "";
-  } else if (
-    ["victoryautomatic.com", "automaticvictory.com"].includes(victoryHost)
-  ) {
-    if (
-      pathParts.length !== 3 ||
-      pathParts[0] !== "user" ||
-      pathParts[1] !== "register"
-    ) {
-      throw new Error(
-        "Le lien Victory Automatic doit respecter le format https://victoryautomatic.com/user/register/identifiant."
-      );
-    }
-    rawIdentifier = pathParts[2];
-    pathPrefix = "/user/register";
-  } else {
-    throw new Error("Le lien fourni utilise un domaine invalide.");
-  }
-
-  let victoryIdentifier;
-  try {
-    victoryIdentifier = decodeURIComponent(rawIdentifier).trim();
-  } catch {
-    throw new Error("Identifiant invalide.");
-  }
-
-  if (
-    !victoryIdentifier ||
-    !/^[a-zA-Z0-9._-]+$/.test(victoryIdentifier)
-  ) {
-    throw new Error("Identifiant invalide.");
-  }
-
-  return {
-    victoryIdentifier,
-    victoryHost,
-    normalizedVictoryLink:
-      `https://${victoryHost}${pathPrefix}/${encodeURIComponent(victoryIdentifier)}`
-  };
+function validateVictoryLink(victoryLink, format) {
+  const value = String(victoryLink || "").trim();
+  if (typeof format !== "string" || format.split("{code}").length !== 2) throw new Error("Format du business non configuré.");
+  const [prefix, suffix] = format.split("{code}");
+  const url = new URL(value);
+  if (url.protocol !== "https:" || !value.startsWith(prefix) || !value.endsWith(suffix)) throw new Error("Lien incompatible avec le business actif.");
+  const victoryIdentifier = value.slice(prefix.length, suffix ? -suffix.length : undefined);
+  if (!/^[a-zA-Z0-9._-]+$/.test(victoryIdentifier)) throw new Error("Identifiant invalide.");
+  return { victoryIdentifier, normalizedVictoryLink: value };
 }
 
 function validateTargetAddress(adresseCible) {
@@ -468,109 +384,14 @@ async function verifyContractPayment(
   };
 }
 
-async function verifyVictoryAccountExists(
-  victoryIdentifier,
-  normalizedVictoryLink
-) {
-  const host = new URL(normalizedVictoryLink).hostname
-    .toLowerCase()
-    .replace(/^www\./, "");
-
-  if (host === "xglobalmatrix.com") {
-    return { sponsorIdentifier: victoryIdentifier };
-  }
-
-  const isWorld = host === "victoryworld.club";
-
-  const verificationUrl = isWorld
-    ? normalizedVictoryLink
-    : `https://victoryautomatic.com/user/register/${encodeURIComponent(victoryIdentifier)}`;
-
-  const expectedHost = isWorld
-    ? "victoryworld.club"
-    : "victoryautomatic.com";
-
-  const unavailable = () => {
-    const error = new Error(
-      "La vérification du lien d’opportunité est temporairement indisponible. Réessayez."
-    );
-    error.statusCode = 503;
-    return error;
-  };
-
-  let response;
-  try {
-    response = await fetch(verificationUrl, {
-      method: "GET",
-      headers: {
-        Accept: "text/html",
-        "User-Agent": "PointFocal-Link-Validator/1.0"
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(8000)
-    });
-  } catch {
-    throw unavailable();
-  }
-
-  let finalUrl;
-  try {
-    finalUrl = new URL(response.url || verificationUrl);
-  } catch {
-    finalUrl = null;
-  }
-
-  if (
-    !response.ok ||
-    !finalUrl ||
-    finalUrl.hostname.toLowerCase().replace(/^www\./, "") !== expectedHost
-  ) {
-    throw unavailable();
-  }
-
-  if (isWorld) {
-    return { sponsorIdentifier: victoryIdentifier };
-  }
-
-  const html = await response.text();
-  const snapshotAttributeMatch = html.match(
-    /\bwire:snapshot\s*=\s*(["'])([\s\S]*?)\1/i
-  );
-
-  let snapshot;
-  try {
-    const decodedSnapshot = String(snapshotAttributeMatch?.[2] || "")
-      .replace(/&quot;/gi, '"')
-      .replace(/&#0*34;/gi, '"')
-      .replace(/&#x0*22;/gi, '"')
-      .replace(/&amp;/gi, "&");
-    snapshot = JSON.parse(decodedSnapshot);
-  } catch {
-    throw new Error(
-      "Impossible d’identifier le parrain depuis ce lien. Vérifiez le lien personnel saisi."
-    );
-  }
-
-  const sponsorIdentifier = String(
-    snapshot?.data?.sponsor || ""
-  ).trim();
-
-  if (!/^[a-zA-Z0-9._-]+$/.test(sponsorIdentifier)) {
-    throw new Error(
-      "Impossible d’identifier le parrain depuis ce lien. Vérifiez le lien personnel saisi."
-    );
-  }
-
-  return { sponsorIdentifier };
-}
-
-async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null) {
+async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null, selectedBusiness = null) {
   if (!userId) {
     throw new Error("Utilisateur non authentifié.");
   }
 
-  const { victoryIdentifier, normalizedVictoryLink } =
-    validateVictoryLink(victoryLink);
+  const business = await repository.findActiveEntryBusiness();
+  if (!business || (selectedBusiness && selectedBusiness !== business.slug)) throw new Error("Business d’entrée indisponible ou modifié.");
+  const { victoryIdentifier, normalizedVictoryLink } = validateVictoryLink(victoryLink, business.format_lien);
 
   const user =
     knownUser || await repository.findUserPaymentStart(userId);
@@ -611,18 +432,6 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
     );
   }
 
-  const { sponsorIdentifier: linkOwnerIdentifier } =
-    await verifyVictoryAccountExists(victoryIdentifier, normalizedVictoryLink);
-
-  if (
-    linkOwnerIdentifier.toLowerCase() !==
-    victoryIdentifier.toLowerCase()
-  ) {
-    throw new Error(
-      "Le lien fourni ne correspond pas à l’identifiant indiqué."
-    );
-  }
-
   const assignedSponsorIdentifier = String(
     user.victory_parent_identifier || ""
   ).trim();
@@ -644,7 +453,7 @@ async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null)
       assignedSponsorIdentifier
     );
 
-  if (!victorySponsor) {
+  if (!victorySponsor || victorySponsor.id === userId || validateVictoryLink(victorySponsor.victory_personal_link, business.format_lien).victoryIdentifier !== assignedSponsorIdentifier || victoryIdentifier === assignedSponsorIdentifier) {
     throw new Error(
       "Le parrain attribué n’est pas enregistré dans Point Focal."
     );
@@ -683,16 +492,13 @@ async function autoTrigger(
     );
   }
 
-  const {
-    victoryIdentifier,
-    normalizedVictoryLink
-  } = validateVictoryLink(victoryLink);
-
   const selectedSlug = String(payload.business || "").trim();
   const businessEarly = await repository.findActiveEntryBusiness();
   if (!businessEarly || (selectedSlug && selectedSlug !== businessEarly.slug)) {
     throw new Error("Le business d’entrée a changé ou est indisponible. Actualisez la fiche.");
   }
+
+  const { victoryIdentifier, normalizedVictoryLink } = validateVictoryLink(victoryLink, businessEarly.format_lien);
 
   const verificationType =
     (businessEarly && businessEarly.type_verification) || "adresse_hash";
@@ -757,7 +563,8 @@ async function autoTrigger(
     await validateVictoryLinkForUser(
       userId,
       normalizedVictoryLink,
-      user
+      user,
+      businessEarly.slug
     );
 
   const victorySponsor =
