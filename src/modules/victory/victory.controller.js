@@ -3,12 +3,12 @@ const victoryService = require("./victory.service");
 async function assignVictoryLink(req, res) {
   try {
     const result = await victoryService.assignVictoryLink(
-      req.user.id
+      req.user.id, { business: req.body?.business }
     );
 
     return res.status(200).json({
       success: true,
-      message: "Lien Victory attribué",
+      message: "Lien du business attribué",
       url: result.url,
       startedAt: result.startedAt,
       expiresAt: result.expiresAt
