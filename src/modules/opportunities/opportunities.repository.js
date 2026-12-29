@@ -90,11 +90,13 @@ async function findActiveForUser(userId) {
       o.rollup_enabled,
       -- Membership records remain visible while personal links are inactive during prelaunch.
       CASE
-        WHEN o.slug = 'victory-automatic'
+        WHEN o.slug = 'xglobal-matrix'
           AND EXISTS (
             SELECT 1
             FROM payments p
             WHERE p.user_id = $1
+              AND p.opportunity_id = o.id
+              AND p.tx_status = 'validated'
           )
           THEN 'active'
         ELSE uo.status
