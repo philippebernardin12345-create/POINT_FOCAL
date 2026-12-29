@@ -144,7 +144,7 @@ test("personal-link endpoint rejects incomplete video before any registration or
   await assert.rejects(
     victoryService.saveVictoryPersonalLink(
       "user-1",
-      "https://victoryautomatic.com/user/register/member"
+      "https://xglobalmatrix.com/public/register.php?referral=member"
     ),
     /vidéo obligatoire de 180 secondes/
   );
@@ -165,12 +165,12 @@ test("personal-link endpoint skips video only for an existing active Point Focal
 
   const result = await victoryService.saveVictoryPersonalLink(
     "user-1",
-    "https://victoryautomatic.com/user/register/member"
+    "https://xglobalmatrix.com/public/register.php?referral=member"
   );
 
   assert.equal(
     result.victoryPersonalLink,
-    "https://victoryautomatic.com/user/register/member"
+    "https://xglobalmatrix.com/public/register.php?referral=member"
   );
   assert.equal(result.opportunityId, "opportunity-1");
   assert.equal(repository.writes, 2);
