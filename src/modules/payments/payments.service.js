@@ -103,45 +103,7 @@ function validateVictoryLink(victoryLink) {
     };
   }
 
-  let rawIdentifier;
-  let pathPrefix;
-
-  const pathParts = parsedVictoryUrl.pathname
-    .split("/")
-    .filter(Boolean);
-
-  if (victoryHost === "victoryworld.club") {
-    if (pathParts.length !== 1) {
-      throw new Error(
-        "Le lien Victory World doit respecter le format https://victoryworld.club/identifiant."
-      );
-    }
-    rawIdentifier = pathParts[0];
-    pathPrefix = "";
-  } else {
-    throw new Error("Le lien fourni utilise un domaine invalide.");
-  }
-
-  let victoryIdentifier;
-  try {
-    victoryIdentifier = decodeURIComponent(rawIdentifier).trim();
-  } catch {
-    throw new Error("Identifiant invalide.");
-  }
-
-  if (
-    !victoryIdentifier ||
-    !/^[a-zA-Z0-9._-]+$/.test(victoryIdentifier)
-  ) {
-    throw new Error("Identifiant invalide.");
-  }
-
-  return {
-    victoryIdentifier,
-    victoryHost,
-    normalizedVictoryLink:
-      `https://${victoryHost}${pathPrefix}/${encodeURIComponent(victoryIdentifier)}`
-  };
+  throw new Error("Le lien fourni utilise un domaine invalide.");
 }
 
 function validateTargetAddress(adresseCible) {
@@ -466,51 +428,7 @@ async function verifyVictoryAccountExists(
     return { sponsorIdentifier: victoryIdentifier };
   }
 
-  if (host !== "victoryworld.club") {
-    throw new Error("Le lien fourni utilise un domaine invalide.");
-  }
-  const verificationUrl = normalizedVictoryLink;
-  const expectedHost = "victoryworld.club";
-
-  const unavailable = () => {
-    const error = new Error(
-      "La vérification du lien d’opportunité est temporairement indisponible. Réessayez."
-    );
-    error.statusCode = 503;
-    return error;
-  };
-
-  let response;
-  try {
-    response = await fetch(verificationUrl, {
-      method: "GET",
-      headers: {
-        Accept: "text/html",
-        "User-Agent": "PointFocal-Link-Validator/1.0"
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(8000)
-    });
-  } catch {
-    throw unavailable();
-  }
-
-  let finalUrl;
-  try {
-    finalUrl = new URL(response.url || verificationUrl);
-  } catch {
-    finalUrl = null;
-  }
-
-  if (
-    !response.ok ||
-    !finalUrl ||
-    finalUrl.hostname.toLowerCase().replace(/^www\./, "") !== expectedHost
-  ) {
-    throw unavailable();
-  }
-
-  return { sponsorIdentifier: victoryIdentifier };
+  throw new Error("Le lien fourni utilise un domaine invalide.");
 }
 
 async function validateVictoryLinkForUser(userId, victoryLink, knownUser = null) {
