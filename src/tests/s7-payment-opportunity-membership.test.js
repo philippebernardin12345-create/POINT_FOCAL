@@ -88,7 +88,7 @@ cacheModule(modulePaths.paymentRepository, {
     return identifier === "parent-1" ? { id: "parent-1" } : null;
   },
   async findBusinessBySlug(slug) {
-    assert.equal(slug, "victory-automatic");
+    assert.equal(slug, "xglobal-matrix");
     return { actif: true, montant_provision: 2.03, type_verification: "adresse_hash" };
   },
   async findPaymentByHash() { return null; },
@@ -108,14 +108,14 @@ cacheModule(modulePaths.opportunityEngine, {
   getGeneratorOpportunity: async () => null,
   getNextOpportunity: async () => null,
   getOpportunityBySlug: async (slug) => ({
-    id: "va-opportunity",
+    id: "xglobal-opportunity",
     slug,
     status: "active",
     isAvailable: true
   }),
   getOpportunityById: async (id) => ({
     id,
-    slug: "victory-automatic",
+    slug: "xglobal-matrix",
     status: "active",
     isAvailable: true
   }),
@@ -172,21 +172,23 @@ cacheModule(modulePaths.blockchain, {
 
 const paymentService = require("../modules/payments/payments.service");
 
-test("validated Victory Automatic payment records opportunity membership in the same transaction", async () => {
-  const victoryLink = "https://victoryautomatic.com/user/register/member-42";
+test("validated XGLOBAL MATRIX payment records opportunity membership in the same transaction", async () => {
+  const victoryLink = "https://xglobalmatrix.com/public/register.php?referral=member-42";
   const result = await paymentService.autoTrigger("user-42", {
     victoryLink,
     adresseCible: targetAddress,
     txHash,
-    business: "victory-automatic"
+    business: "xglobal-matrix"
   });
 
   assert.equal(result.success, true);
+  assert.equal(result.publicLink, 'https://pointfocalapp.com/register.html?ref=ABCD1000');
+  assert.equal(result.invitationCode, 'ABCD1000');
   assert.deepEqual(savedPaymentCall, {
     args: [
       "user-42",
       "campaign-1",
-      "va-opportunity",
+      "xglobal-opportunity",
       txHash,
       targetAddress,
       2.03,
@@ -206,7 +208,7 @@ test("validated Victory Automatic payment records opportunity membership in the 
   assert.equal(registeredMembership.transactionOpen, true);
   assert.equal(registeredMembership.options.client, transactionClient);
   assert.equal(registeredMembership.data.userId, "user-42");
-  assert.equal(registeredMembership.data.opportunityId, "va-opportunity");
+  assert.equal(registeredMembership.data.opportunityId, "xglobal-opportunity");
   assert.equal(registeredMembership.data.referralLink, victoryLink);
   assert.equal(registeredMembership.data.targetAddress, targetAddress);
   assert.equal(registeredMembership.data.paymentHash, txHash);
@@ -214,12 +216,12 @@ test("validated Victory Automatic payment records opportunity membership in the 
   assert.equal(transactionOpen, false);
 });
 
-test("automaticvictory.com link is accepted when the assigned Point Focal sponsor is registered", async () => {
+test("XGLOBAL MATRIX link is accepted when the assigned Point Focal sponsor is registered", async () => {
   assignedParentIdentifier = "parent-1";
 
   const result = await paymentService.validateVictoryLinkForUser(
     "user-42",
-    "https://automaticvictory.com/user/register/caxelle001"
+    "https://xglobalmatrix.com/public/register.php?referral=caxelle001"
   );
 
   assert.equal(result.victoryIdentifier, "caxelle001");
@@ -232,7 +234,7 @@ test("Victory payment rejects an assigned sponsor absent from Point Focal", asyn
   await assert.rejects(
     paymentService.validateVictoryLinkForUser(
       "user-42",
-      "https://victoryautomatic.com/user/register/member-43"
+      "https://xglobalmatrix.com/public/register.php?referral=member-43"
     ),
     /parrain attribué n’est pas enregistré/i
   );
@@ -244,10 +246,18 @@ test("Victory link with a blank assigned sponsor is rejected", async () => {
   await assert.rejects(
     paymentService.validateVictoryLinkForUser(
       "user-42",
-      "https://victoryautomatic.com/user/register/member-44"
+      "https://xglobalmatrix.com/public/register.php?referral=member-44"
     ),
     /parrain attribué est introuvable/i
   );
+});
+
+test("obsolete Victory Automatic links are rejected", async () => {
+  for (const host of ["victoryautomatic.com", "automaticvictory.com"]) {
+    await assert.rejects(paymentService.validateVictoryLinkForUser(
+      "user-42", "https://" + host + "/user/register/member-42"
+    ), /domaine invalide/i);
+  }
 });
 
 test.after(() => {
