@@ -25,12 +25,13 @@ function extractVictoryIdentifier(victoryLink) {
     );
   } catch {
     throw new Error(
-      "Lien Victory Automatic invalide."
+      "Lien XGLOBAL MATRIX invalide."
     );
   }
 
   if (
     parsedUrl.protocol === "https:" &&
+    parsedUrl.pathname === "/public/register.php" &&
     parsedUrl.hostname.toLowerCase().replace(/^www\./, "") ===
       "xglobalmatrix.com"
   ) {
@@ -45,50 +46,7 @@ function extractVictoryIdentifier(victoryLink) {
     return referral;
   }
 
-  if (
-    parsedUrl.protocol !== "https:" ||
-    parsedUrl.hostname.toLowerCase() !==
-      "victoryautomatic.com"
-  ) {
-    throw new Error(
-      "Le lien Victory Automatic utilise un domaine invalide."
-    );
-  }
-
-  const parts = parsedUrl.pathname
-    .split("/")
-    .filter(Boolean);
-
-  if (
-    parts.length !== 3 ||
-    parts[0] !== "user" ||
-    parts[1] !== "register"
-  ) {
-    throw new Error(
-      "Le lien Victory Automatic ne respecte pas le format attendu."
-    );
-  }
-
-  const identifier =
-    decodeURIComponent(parts[2]).trim();
-
-  if (!identifier) {
-    throw new Error(
-      "Identifiant Victory introuvable."
-    );
-  }
-
-  if (
-    !/^[a-zA-Z0-9._-]+$/.test(
-      identifier
-    )
-  ) {
-    throw new Error(
-      "Identifiant Victory invalide."
-    );
-  }
-
-  return identifier;
+  throw new Error("Le lien XGLOBAL MATRIX utilise un domaine ou un format invalide.");
 }
 
 function buildVictoryLink(identifier) {
@@ -102,7 +60,7 @@ function buildVictoryLink(identifier) {
   }
 
   return (
-    "https://victoryautomatic.com/user/register/" +
+    "https://xglobalmatrix.com/public/register.php?referral=" +
     encodeURIComponent(normalizedIdentifier)
   );
 }
@@ -188,7 +146,7 @@ async function assignVictoryLink(userId, options = {}) {
 
   /*
     PRIORITÉ 1 :
-    lien Victory Automatic du parrain réel.
+    lien XGLOBAL MATRIX du parrain réel.
   */
   if (
     userWithSponsor.sponsor_user_id &&
@@ -234,7 +192,7 @@ async function assignVictoryLink(userId, options = {}) {
     if (!assignedVictoryLink) {
       const entryOpportunity = await getEntryOpportunity({ userId });
 
-      if (entryOpportunity && entryOpportunity.rootSponsorLink) {
+      if (entryOpportunity && isXglobalLink(entryOpportunity.rootSponsorLink)) {
         assignedVictoryLink = entryOpportunity.rootSponsorLink;
         source = "root-opportunity";
       }
@@ -242,7 +200,7 @@ async function assignVictoryLink(userId, options = {}) {
 
   if (!assignedVictoryLink) {
     throw new Error(
-      "Aucun lien Victory Automatic disponible."
+      "Aucun lien XGLOBAL MATRIX disponible."
     );
   }
 
@@ -282,7 +240,7 @@ async function assignVictoryLink(userId, options = {}) {
 
   if (!assignedUser) {
     throw new Error(
-      "Impossible d’attribuer le lien Victory Automatic."
+      "Impossible d’attribuer le lien XGLOBAL MATRIX."
     );
   }
 
@@ -353,7 +311,7 @@ async function saveVictoryPersonalLink(
 
   if (!user.victory_started_at) {
     throw new Error(
-      "Aucun lien Victory Automatic ne vous a encore été attribué."
+      "Aucun lien XGLOBAL MATRIX ne vous a encore été attribué."
     );
   }
 
@@ -369,7 +327,7 @@ async function saveVictoryPersonalLink(
 
   if (user.victory_personal_link) {
     throw new Error(
-      "Votre lien Victory Automatic est déjà enregistré."
+      "Votre lien XGLOBAL MATRIX est déjà enregistré."
     );
   }
 
@@ -384,7 +342,7 @@ async function saveVictoryPersonalLink(
     duplicateLink.id !== userId
   ) {
     throw new Error(
-      "Ce lien Victory Automatic appartient déjà à un autre membre."
+      "Ce lien XGLOBAL MATRIX appartient déjà à un autre membre."
     );
   }
 
@@ -458,7 +416,7 @@ async function saveVictoryPersonalLink(
 
   if (!savedUser) {
     throw new Error(
-      "Impossible d’enregistrer le lien Victory Automatic."
+      "Impossible d’enregistrer le lien XGLOBAL MATRIX."
     );
   }
 
