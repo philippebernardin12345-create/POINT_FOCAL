@@ -108,7 +108,7 @@ async function registerUserLink({
         targetAddress,
         paymentHash,
         sponsorId: resolvedSponsorId
-      });
+      }, { client: dbClient });
 
       return {
         success: true,
@@ -368,7 +368,7 @@ async function findUserLink(userId, opportunityId) {
  * @param {Object} data - Données à mettre à jour
  * @returns {Promise<Object|null>} - Lien mis à jour
  */
-async function updateUserLink(userId, opportunityId, data) {
+async function updateUserLink(userId, opportunityId, data, options = {}) {
   const fields = [];
   const values = [];
   let paramIndex = 1;
@@ -405,7 +405,8 @@ async function updateUserLink(userId, opportunityId, data) {
     WHERE user_id = $${paramIndex++} AND opportunity_id = $${paramIndex++}
     RETURNING *
     `,
-    values
+    values,
+    options.client
   );
 
   return result.rows[0] || null;
