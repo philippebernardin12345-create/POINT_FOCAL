@@ -38,6 +38,36 @@ async function autoTrigger(req, res) {
   }
 }
 
+async function getEntryBusiness(req, res) {
+  try {
+    const business = await repository.findConfiguredEntryBusiness();
+    if (!business) {
+      return res.status(404).json({
+        success: false,
+        message: "Aucun business d’entrée actif et configuré."
+      });
+    }
+
+    return res.json({
+      success: true,
+      business: {
+        slug: business.slug,
+        nom: business.nom,
+        montant: Number(business.montant_provision),
+        formatLien: business.format_lien,
+        typeVerification: business.type_verification,
+        genereLienPf: business.genere_lien_pf
+      }
+    });
+  } catch (error) {
+    console.error("[Payment] Lecture du business d’entrée impossible:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Impossible de charger le business d’entrée."
+    });
+  }
+}
+
 async function getBusinessInfo(req, res) {
   try {
     const slug = String(req.params.slug || "").trim().toLowerCase();
@@ -77,5 +107,6 @@ async function getBusinessInfo(req, res) {
 module.exports = {
   autoTrigger,
   validateVictoryLink,
-  getBusinessInfo
+  getBusinessInfo,
+  getEntryBusiness
 };

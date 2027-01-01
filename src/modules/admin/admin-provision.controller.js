@@ -1,4 +1,5 @@
 const db = require("../../config/db");
+const { compileBusinessLinkFormat } = require("../payments/business-link-format");
 
 const TYPES = ["adresse_hash", "smart_contract", "dapp"];
 const ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -26,6 +27,14 @@ function cleanText(value) {
 
 function parseFields(body) {
   const fields = {};
+
+  if (has(body, "nom")) {
+    const name = cleanText(body.nom);
+    if (!name || name.length > 120) {
+      throw badRequest("Le nom du business doit contenir entre 1 et 120 caractères.");
+    }
+    fields.nom = name;
+  }
 
   if (has(body, "montant")) {
     const montant = Number(body.montant);
@@ -86,13 +95,12 @@ function parseFields(body) {
 
   if (has(body, "format_lien")) {
     const value = cleanText(body.format_lien);
-    if (
-      value &&
-      (!value.startsWith("https://") || !value.includes("{code}"))
-    ) {
-      throw badRequest(
-        "Format du lien invalide : il doit commencer par https:// et contenir {code}."
-      );
+    if (value) {
+      try {
+        compileBusinessLinkFormat(value);
+      } catch (error) {
+        throw badRequest(error.message);
+      }
     }
     fields.format_lien = value || null;
   }
@@ -220,14 +228,13 @@ async function updateProvisionSettings(req, res) {
         ...fields
       });
 
-      const columns = ["nom", "slug", "network_id", "genere_lien_pf"];
+      const columns = ["slug", "network_id", "genere_lien_pf"];
       const expressions = [
         "$1",
-        "$2",
         "(SELECT id FROM pf_networks ORDER BY id LIMIT 1)",
-        "COALESCE((SELECT generates_link FROM opportunities WHERE slug = $2 LIMIT 1), false)"
+        "COALESCE((SELECT generates_link FROM opportunities WHERE slug = $1 LIMIT 1), false)"
       ];
-      const values = [nom, slug];
+      const values = [slug];
 
       for (const col of Object.keys(fields)) {
         values.push(fields[col]);

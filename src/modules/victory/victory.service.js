@@ -280,6 +280,7 @@ async function reactivateVictory(userId) {
 }
 
 module.exports = {
+  requireCompletedVideo,
   assignVictoryLink,
   saveVictoryPersonalLink,
   reactivateVictory

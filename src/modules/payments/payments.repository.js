@@ -78,6 +78,22 @@ async function findBusinessBySlug(slug) {
   return result.rows[0] || null;
 }
 
+async function findConfiguredEntryBusiness(client = db) {
+  const result = await client.query(
+    `
+    SELECT o.id AS opportunity_id, b.slug, b.nom, b.montant_provision, b.format_lien,
+           b.type_verification, b.genere_lien_pf
+    FROM pf_businesses b
+    JOIN opportunities o ON o.slug = b.slug
+    WHERE b.actif = true AND o.status = 'ACTIVE' AND o.is_entry = true
+    ORDER BY o.position ASC NULLS LAST, o.priority ASC NULLS LAST, o.id ASC
+    LIMIT 1
+    `
+  );
+
+  return result.rows[0] || null;
+}
+
 async function savePayment(
   userId,
   campaignId,
@@ -223,6 +239,7 @@ module.exports = {
   findPaymentByHash,
   findUserByVictoryIdentifier,
   findBusinessBySlug,
+  findConfiguredEntryBusiness,
   savePayment,
   saveVictoryPersonalLink,
   markUserVictoryExpired,
