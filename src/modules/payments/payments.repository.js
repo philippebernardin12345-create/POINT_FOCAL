@@ -1,6 +1,6 @@
 const db = require("../../config/db");
 
-async function findUserPaymentStart(userId) {
+ async function findUserPaymentStart(userId) {
   const result = await db.query(
     `
     SELECT
@@ -16,7 +16,9 @@ async function findUserPaymentStart(userId) {
       victory_personal_link,
       victory_identifier,
       invitation_code,
-      link_active
+      link_active,
+      wallet_address,
+      wallet_declared_at
     FROM users
     WHERE id = $1
     LIMIT 1
